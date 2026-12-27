@@ -6,8 +6,8 @@ Native Rust/Win32 photo viewer. inspired by picasa.
 
 ## Install
 
-1. Download the [latest installer](https://github.com/swcs-lab/mirsani-foto/releases/download/v0.1.3/mirsani-foto-setup-0.1.3.exe) (Windows 10/11, 64-bit).
-2. Run `mirsani-foto-setup-0.1.3.exe`. No admin rights are needed; it installs under
+1. Download the [latest installer](https://github.com/swcs-lab/mirsani-foto/releases/download/v0.2.0/mirsani-foto-setup-0.2.0.exe) (Windows 10/11, 64-bit).
+2. Run `mirsani-foto-setup-0.2.0.exe`. No admin rights are needed; it installs under
    `%LOCALAPPDATA%\Programs\MirsaniFoto` and adds Start Menu shortcuts.
 3. On the last page, keep **Open Windows Default Apps settings** checked to make
    mirsani foto your default photo viewer. You can also do this later from the Start Menu

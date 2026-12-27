@@ -3,7 +3,7 @@
 ; Requires target\release\mirsani_foto.exe (cargo build --release) first.
 
 #define MyAppName "mirsani foto"
-#define MyAppVersion "0.1.3"
+#define MyAppVersion "0.2.0"
 #define MyAppPublisher "mirsani foto"
 #define MyAppURL "https://github.com/swcs-lab/mirsani-foto"
 #define MyAppExeName "mirsani_foto.exe"
@@ -18,7 +18,7 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
-VersionInfoVersion=0.1.3.0
+VersionInfoVersion=0.2.0.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} setup
 VersionInfoProductName={#MyAppName}

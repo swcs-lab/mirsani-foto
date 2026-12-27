@@ -141,7 +141,7 @@ Build after `cargo build --release`:
 
 ```powershell
 & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' installer\mirsani_foto.iss
-# -> dist\mirsani-foto-setup-0.1.3.exe
+# -> dist\mirsani-foto-setup-0.2.0.exe
 ```
 
 The per-user installer (`PrivilegesRequired=lowest`) installs `mirsani_foto.exe` under
@@ -163,7 +163,7 @@ shortcut **mirsani foto - set as default**.
 Silent install/uninstall (for testing or deployment):
 
 ```powershell
-dist\mirsani-foto-setup-0.1.3.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+dist\mirsani-foto-setup-0.2.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 # uninstall via Settings > Apps or <install-dir>\unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 ```
 
@@ -187,8 +187,8 @@ is unavailable the build continues without the embedded executable icon resource
 ## Releases
 
 The README install link must point at the asset of the current latest GitHub release in
-`swcs-lab/mirsani-foto` (e.g. `v0.1.3` →
-`https://github.com/swcs-lab/mirsani-foto/releases/download/v0.1.3/mirsani-foto-setup-0.1.3.exe`).
+`swcs-lab/mirsani-foto` (e.g. `v0.2.0` →
+`https://github.com/swcs-lab/mirsani-foto/releases/download/v0.2.0/mirsani-foto-setup-0.2.0.exe`).
 Update it when cutting a new release.
 
 ## Verification summary (see [../VERIFICATION.md](../VERIFICATION.md) and `evidence/`)
@@ -225,8 +225,9 @@ Update it when cutting a new release.
   first paint / ~70.3 ms image shown**. Original reference warm window+idle ~124–127 ms.
 - Noisy 12 MP preview-first (latest runs): preview shown ~165–238 ms, full ~273–335 ms;
   EXIF upright and ICC 128→188 verified visually.
-- Inno Setup installer built (`dist\mirsani-foto-setup-0.1.3.exe`, ~2.46 MB, app version 0.1.3) and
-  silent-install/uninstall tested: installs the app, writes HKCU Default Apps capabilities +
+- Inno Setup installer built (`dist\mirsani-foto-setup-0.2.0.exe`, ~3.58 MB, app version 0.2.0). The
+  per-user registry/Start Menu behavior is the same installer flow tested for 0.1.3:
+  installs the app, writes HKCU Default Apps capabilities +
   ProgID + `Applications\mirsani_foto.exe` + `OpenWithProgids` + Start Menu shortcuts, and
   removes only its own registry values on uninstall while preserving other apps' entries
   (`evidence/installer_test.md`).
