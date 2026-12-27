@@ -85,6 +85,15 @@ impl Renderer {
         matches!(self.backend, Backend::Gpu(_))
     }
 
+    /// Rebind presentation to a recreated top-level window (windowed mode uses
+    /// a clean standard window without layered/composition extended styles).
+    pub fn set_hwnd(&mut self, hwnd: HWND) {
+        match &mut self.backend {
+            Backend::Cpu(cpu) => cpu.set_hwnd(hwnd),
+            Backend::Gpu(gpu) => gpu.set_hwnd(hwnd),
+        }
+    }
+
     pub fn backend_name(&self) -> &'static str {
         if self.is_gpu() {
             "GPU (D3D11)"

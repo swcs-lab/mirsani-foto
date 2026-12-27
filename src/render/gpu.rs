@@ -123,6 +123,10 @@ impl GpuRenderer {
         self.dcomp.is_some()
     }
 
+    pub(crate) fn set_hwnd(&mut self, hwnd: HWND) {
+        self.hwnd = hwnd;
+    }
+
     #[cfg(test)]
     pub(super) fn debug_set_fault(&mut self, mode: u8) {
         self.fault_injection = mode;

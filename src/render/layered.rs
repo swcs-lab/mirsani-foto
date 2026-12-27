@@ -3,12 +3,13 @@ use std::ffi::c_void;
 use std::ptr;
 use windows::Win32::Foundation::{COLORREF, HWND, POINT, RECT, SIZE};
 use windows::Win32::Graphics::Gdi::{
-    AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION,
+    AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION, BitBlt,
     ClientToScreen, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject,
-    GetDC, HBITMAP, HDC, HGDIOBJ, ReleaseDC, RGBQUAD, SelectObject,
+    GetDC, HBITMAP, HDC, HGDIOBJ, ReleaseDC, RGBQUAD, SRCCOPY, SelectObject,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowRect, UpdateLayeredWindowIndirect, UPDATELAYEREDWINDOWINFO, ULW_ALPHA,
+    GWL_EXSTYLE, GetWindowLongPtrW, GetWindowRect, UpdateLayeredWindowIndirect,
+    UPDATELAYEREDWINDOWINFO, ULW_ALPHA, WS_EX_LAYERED,
 };
 
 /// Clipped, non-negative pixel rectangle in client space.
@@ -125,7 +126,9 @@ impl PixelRect {
 }
 
 /// Reusable GDI memory-DC + top-down 32bpp DIB section used to present a
-/// premultiplied BGRA buffer through `UpdateLayeredWindowIndirect(ULW_ALPHA)`.
+/// premultiplied BGRA buffer: borderless layered windows go through
+/// `UpdateLayeredWindowIndirect(ULW_ALPHA)`; standard framed windows use GDI
+/// `BitBlt` into the client area.
 ///
 /// Both CPU and GPU backends hand their premultiplied BGRA CPU data to this
 /// presenter, and dirty updates only copy/write and submit the changed region.
@@ -288,6 +291,40 @@ impl LayeredPresenter {
             }
         }
         self.ensure_surface(width, height)?;
+
+        // Standard framed windows paint the retained DIB directly into the
+        // client area; borderless fullscreen overlays keep per-pixel alpha via
+        // UpdateLayeredWindowIndirect.
+        let is_layered =
+            unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_LAYERED.0 as isize != 0 };
+        if !is_layered {
+            let target = rect.unwrap_or(PixelRect::full(width, height));
+            if target.is_empty() {
+                return Ok(());
+            }
+            let dst = target.to_rect();
+            // SAFETY: dst is clipped to the surface dimensions and the source
+            // memory DC owns the matching DIB section.
+            unsafe {
+                let hdc = GetDC(Some(hwnd));
+                if hdc.is_invalid() {
+                    return Err("GetDC(hwnd) failed for windowed presentation".to_string());
+                }
+                let result = BitBlt(
+                    hdc,
+                    dst.left,
+                    dst.top,
+                    target.w as i32,
+                    target.h as i32,
+                    Some(self.mem_dc),
+                    dst.left,
+                    dst.top,
+                    SRCCOPY,
+                );
+                let _ = ReleaseDC(Some(hwnd), hdc);
+                return result.map_err(|err| format!("BitBlt windowed present failed: {err}"));
+            }
+        }
 
         // SAFETY: all GDI handles/pointers used by the UpdateLayeredWindowIndirect
         // call point to locals or objects owned by self for the call duration.

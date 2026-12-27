@@ -11,11 +11,19 @@ Maintained for contributors and agents. User-facing documentation lives in [../R
   in. `--windowed` starts centered windowed; `F11` toggles. The dim backdrop is interactive
   (`WM_NCHITTEST` → `HTCLIENT` across the window): clicking the dim area outside the image
   while fullscreen leaves fullscreen into the centered windowed layout (`F11` returns).
-- **Centered fit image** with safe area reserving top margin and bottom caption/filmstrip/
-  toolbar slots.
+  Windowed mode uses the platform-native `WS_OVERLAPPEDWINDOW` frame (caption with clean
+  `<image> - mirsani foto` title, minimize/maximize/resize/close, native non-client hit
+  testing) with an opaque black client area and the photo fitted edge-to-edge; overlay
+  caption/toolbar/filmstrip/custom close are fullscreen-only. CPU/layered fullscreen HWNDs
+  carrying `WS_EX_NOREDIRECTIONBITMAP` are recreated as a clean GDI-capable windowed HWND
+  in place on transition (that extended style cannot be removed); DirectComposition keeps
+  the same HWND and composites under the native frame.
+- **Centered fit image** with fullscreen safe area reserving top margin and bottom caption/filmstrip/
+  toolbar slots; windowed mode fits to the full client area.
 - **Top-right close button**: a 44 px iOS 18 monochrome glass circle with a white X at the
   top-right corner (18 px margin) with hover/press states; clicking it closes the viewer
-  cleanly (Esc and the context-menu Exit still work too).
+  cleanly (Esc and the context-menu Exit still work too). Fullscreen-only; windowed uses the
+  native caption X.
 - **Spring image-open animation**: when an image first appears (startup, Open/drag-drop,
   navigation, cache hit), it unfolds with a 480 ms iOS-style spring: scale from 86% to 100%
   with a soft ~1.7% underdamped overshoot, a 12 px upward glide that settles with a tiny
@@ -27,7 +35,8 @@ Maintained for contributors and agents. User-facing documentation lives in [../R
   grayscale antialiasing; no TTF parsing/bundled fonts) and cached masks; built-in 5×7 bitmap
   fallback if GDI fails. The logo is decoded from embedded `assets/logo_20.png`.
 - **Branded window & executable**: window title uses `mirsani foto` alongside the image name
-  and backend; the overlay/taskbar window icons and `.exe` icon/version metadata are the
+  and backend in fullscreen; the native windowed caption omits the backend suffix; the
+  overlay/taskbar window icons and `.exe` icon/version metadata are the
   compiled shutter logo resource (`build.rs` + `assets/mirsani_foto.rc`).
 - **Bottom toolbar (iOS 18 monochrome style)**: a compact translucent neutral glass
   capsule with exactly **four** equal circular buttons, left to right: `1:1`, rotate left
@@ -56,7 +65,8 @@ Maintained for contributors and agents. User-facing documentation lives in [../R
   presentation is a **DirectComposition** DXGI composition swapchain (premultiplied BGRA
   `FLIP_SEQUENTIAL` alpha, `WS_EX_NOREDIRECTIONBITMAP`; the layered flag is hidden/revealed
   across the style switch so DWM keeps compositing transparent pixels over the desktop).
-  DirectComposition recomposes the whole frame each Present. If DComp is unavailable, GPU runs
+  DirectComposition recomposes the whole frame each Present; standard windowed frames use
+  the retained DIB presenter via GDI BitBlt when layered presentation is unavailable. If DComp is unavailable, GPU runs
   on the layered `UpdateLayeredWindowIndirect` fallback; device/init errors fall back to CPU.
   `--cpu`/`PHOTOVIEWER_BACKEND=cpu` forces CPU; `PHOTOVIEWER_FORCE_GPU_FAIL=1` simulates init
   failure; `PHOTOVIEWER_FORCE_RENDER_FAIL=1` simulates a live mid-session render failure and
@@ -169,7 +179,7 @@ python tools/verify_visual.py
 ```
 
 Release profile: `opt-level=3`, `lto="fat"`, `codegen-units=1`, **`panic="unwind"`**,
-`strip=true`; `#![windows_subsystem = "windows"]`; binary ~1.90 MB (fuzz bin ~1.37 MB).
+`strip=true`; `#![windows_subsystem = "windows"]`; binary ~5.3 MB (fuzz bin ~4.8 MB).
 `build.rs` compiles `assets/mirsani_foto.rc` with Windows SDK `rc.exe` (searched via `RC`,
 `PATH`, then Windows Kits) to embed `assets/mirsani_foto.ico` and version metadata; if `rc.exe`
 is unavailable the build continues without the embedded executable icon resource.
@@ -196,14 +206,15 @@ Update it when cutting a new release.
   presentation, async tile upload hold/poll/recompose, mips/tiles + anisotropic sampling,
   crossfade opacity, render/poll device-removal fault injection → CPU fallback, layered-only
   GPU fallback).
-- `tools/verify_integration.py`: **88 passed, 0 failed** (WebP/GIF/ICO/SVG formats display, outside-image click leaves fullscreen + F11 restore,
+- `tools/verify_integration.py`: **92 passed, 0 failed** (WebP/GIF/ICO/SVG formats display, native windowed frame + opaque non-layered surface + clean caption, CPU clean native frame, outside-image click leaves fullscreen + F11 restore,
   branded `mirsani foto` title +
   `WM_GETICON` small/big icon handles, spring open animation 20 frames, DComp presentation
   check, simulated monitor hot-unplug, decoder child-process abort isolation for full + preview
   workers, smooth zoom trace).
-- `tools/verify_visual.py`: **71 passed, 0 failed** (dim backdrop color (5,73,41) over teal
+- `tools/verify_visual.py`: **75 passed, 0 failed** (dim backdrop color (5,73,41) over teal
   desktop, top-right close button visible + real OS click closes cleanly, real OS click
-  outside image leaves fullscreen to centered windowed, F11 returns; spring open live samples
+  outside image leaves fullscreen to centered native-framed windowed mode (caption offset,
+  opaque black client, photo filling client), F11 returns; spring open live samples
   `998 → 1044 → 1094 → 1132 → 1152 → 1146 → 1142 → 1136` px width over 17 frames; toolbar
   clicks; shutter logo + caption; real DComp; real OS wheel/drag/1:1 clicks).
 - Decoder fuzz: **113,680 mutation cases + 6,702 preview cases across campaigns, 0 aborts**

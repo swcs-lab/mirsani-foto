@@ -16,6 +16,11 @@ Native Rust/Win32 photo viewer. inspired by picasa.
 The app opens image files and folders (`.jpg`, `.jpeg`, `.png`, `.tif`, `.tiff`, `.bmp`, `.webp`, `.gif`, `.ico`, `.svg`).
 Remove it anytime via Windows **Settings → Apps**.
 
+Fullscreen opens as a borderless overlay with the dim backdrop and photo controls. Press `F11`
+(or click the dim area outside the photo) to switch to a standard Windows window with the
+native title bar and minimize/maximize/resize/close controls, where the photo fills an opaque
+black client area. `--windowed` starts in that mode, and `F11` toggles back to fullscreen.
+
 ## Controls
 
 | Input | Action |
@@ -30,7 +35,7 @@ Remove it anytime via Windows **Settings → Apps**.
 | Left-drag image | Pan when zoomed |
 | Double-click image | Toggle fit ↔ 1:1 |
 | Click dim area outside image (fullscreen) | Leave fullscreen → centered windowed mode |
-| Top-right X button | Close viewer |
+| Top-right X button (fullscreen) | Close viewer |
 | Ctrl+O / `F` or Ctrl+F | Open image / toggle Favorite |
 | F11 / Enter | Toggle fullscreen / windowed |
 | Right-click | Context menu |

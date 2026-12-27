@@ -672,6 +672,18 @@ def main():
             r_win = vi.get_rect(hwnd)
             check(r_win != wa and (r_win[2] - r_win[0]) < (wa[2] - wa[0]),
                   f"real click outside image leaves fullscreen to centered windowed mode (rect={r_win})")
+            win_style = user32.GetWindowLongPtrW(hwnd, -16)
+            win_exstyle = user32.GetWindowLongPtrW(hwnd, -20)
+            check((win_style & 0x00CF0000) == 0x00CF0000 and (win_exstyle & 0x00080000) == 0,
+                  f"windowed mode uses the native Windows frame (style={hex(win_style)}, exstyle={hex(win_exstyle)})")
+            wcw, wch, wox, woy = client_metrics(hwnd)
+            check(wox > 0 and woy > 0, f"windowed client is inset below the native title bar (offset={wox},{woy})")
+            win_shot = grab(hwnd, "v2_windowed_native.png")
+            corner = client_pixel(win_shot, (wcw, wch, wox, woy), 8, 8)
+            check(color_close(corner, (0, 0, 0), 12),
+                  f"windowed client background is opaque black, not desktop show-through ({corner})")
+            win_photo = client_pixel(win_shot, (wcw, wch, wox, woy), wcw // 2 - 120, wch // 2 - 100)
+            check(max(win_photo) > 60, f"windowed photo fills the native client area ({win_photo})")
             before = len(run.events())
             key(hwnd, 0x7A)  # F11 back to fullscreen
             run.wait_event(lambda s: s == "window_fullscreen", timeout_s=3, after_count=before)

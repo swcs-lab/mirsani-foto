@@ -260,6 +260,7 @@ struct AppState {
     gpu_attempted: bool,
     force_render_fail_once: bool,
     fullscreen: bool,
+    recreating_window: bool,
     favorite: bool,
     bar_hover: Option<Action>,
     bar_pressed: Option<Action>,
@@ -298,8 +299,12 @@ impl AppState {
         let mut renderer = Renderer::new_cpu(hwnd, width.max(1), height.max(1))?;
         let mut viewer = ViewerState::new();
         viewer.set_viewport(width.max(1), height.max(1));
-        let (sx, sy, sw, sh) = ui::image_safe_rect(width.max(1), height.max(1));
-        viewer.set_safe_area(sx, sy, sw, sh);
+        if fullscreen {
+            let (sx, sy, sw, sh) = ui::image_safe_rect(width.max(1), height.max(1));
+            viewer.set_safe_area(sx, sy, sw, sh);
+        } else {
+            viewer.clear_safe_area();
+        }
         if width == 0 || height == 0 {
             // ensure renderer matches positive minimum even on degenerate screens
             renderer.resize(width.max(1), height.max(1))?;
@@ -334,6 +339,7 @@ impl AppState {
                 .map(|v| v == "1")
                 .unwrap_or(false),
             fullscreen,
+            recreating_window: false,
             favorite: false,
             bar_hover: None,
             bar_pressed: None,
@@ -363,16 +369,20 @@ impl AppState {
     }
 
     fn update_title(&self) {
+        let suffix = if self.fullscreen {
+            format!(" ({})", self.renderer.backend_name())
+        } else {
+            String::new()
+        };
         let title = if self.image_error.is_some() {
             format!(
-                "Unable to open {} - mirsani foto ({})",
+                "Unable to open {} - mirsani foto{suffix}",
                 self.current_name().unwrap_or_else(|| "image".into()),
-                self.renderer.backend_name()
             )
         } else if let Some(name) = self.current_name() {
-            format!("{} - mirsani foto ({})", name, self.renderer.backend_name())
+            format!("{name} - mirsani foto{suffix}")
         } else {
-            format!("mirsani foto ({})", self.renderer.backend_name())
+            format!("mirsani foto{suffix}")
         };
         let w = wide(&title);
         unsafe {
@@ -448,6 +458,8 @@ impl AppState {
             self.trace.mark("gpu_render_error: simulated");
             if self.renderer.fallback_to_cpu(self.hwnd, self.width, self.height).is_ok() {
                 self.trace.mark("fallback_to_cpu");
+                self.ensure_windowed_presentation(false);
+                self.apply_window_styles();
                 self.update_title();
             }
             self.render_now(None);
@@ -458,33 +470,35 @@ impl AppState {
             self.trace.mark("first_paint");
         }
         let mut overlays: Vec<OverlayLayer> = Vec::new();
-        if let Some(layer) = ui::render_caption(self.width, self.height, 1.0) {
-            overlays.push(layer);
-        }
-        if self.filmstrip_visible {
-            let layer = self.build_filmstrip_layer();
-            if let Some(layer) = layer {
+        if self.fullscreen {
+            if let Some(layer) = ui::render_caption(self.width, self.height, 1.0) {
                 overlays.push(layer);
             }
-        }
-        if let Some(layer) = ui::render_action_bar(
-            self.width,
-            self.height,
-            self.bar_hover,
-            self.bar_pressed,
-            self.viewer.slideshow_playing(),
-            1.0,
-        ) {
-            overlays.push(layer);
-        }
-        if let Some(layer) = ui::render_close_button(
-            self.width,
-            self.height,
-            self.close_hover,
-            self.close_pressed,
-            1.0,
-        ) {
-            overlays.push(layer);
+            if self.filmstrip_visible {
+                let layer = self.build_filmstrip_layer();
+                if let Some(layer) = layer {
+                    overlays.push(layer);
+                }
+            }
+            if let Some(layer) = ui::render_action_bar(
+                self.width,
+                self.height,
+                self.bar_hover,
+                self.bar_pressed,
+                self.viewer.slideshow_playing(),
+                1.0,
+            ) {
+                overlays.push(layer);
+            }
+            if let Some(layer) = ui::render_close_button(
+                self.width,
+                self.height,
+                self.close_hover,
+                self.close_pressed,
+                1.0,
+            ) {
+                overlays.push(layer);
+            }
         }
         let cur_base = self.current.as_ref().map(|d| self.display_transform(d));
         let (mut current_transform, mut current_opacity, previous_transform) = match (
@@ -544,7 +558,11 @@ impl AppState {
             let frame = Frame {
                 width: self.width.max(1),
                 height: self.height.max(1),
-                background: [0, 0, 0, DIM_BACKDROP_ALPHA],
+                background: if self.fullscreen {
+                    [0, 0, 0, DIM_BACKDROP_ALPHA]
+                } else {
+                    [0, 0, 0, 255]
+                },
                 image: current_image,
                 previous: previous_image,
                 overlays: &overlays,
@@ -573,6 +591,8 @@ impl AppState {
                     self.trace.mark(&format!("gpu_render_error: {}", err));
                     if self.renderer.fallback_to_cpu(self.hwnd, self.width, self.height).is_ok() {
                         self.trace.mark("fallback_to_cpu");
+                        self.ensure_windowed_presentation(false);
+                        self.apply_window_styles();
                         self.update_title();
                         self.render_now(None);
                     }
@@ -691,6 +711,8 @@ impl AppState {
                     self.trace.mark(&format!("gpu_render_error: {}", err));
                     if self.renderer.fallback_to_cpu(self.hwnd, self.width, self.height).is_ok() {
                         self.trace.mark("fallback_to_cpu");
+                        self.ensure_windowed_presentation(false);
+                        self.apply_window_styles();
                         self.update_title();
                         self.render_now(None);
                     }
@@ -1156,14 +1178,199 @@ impl AppState {
         (wx + (ww - w) / 2, wy + (wh - h) / 2, w, h)
     }
 
+    fn update_viewer_layout(&mut self, w: u32, h: u32) {
+        self.viewer.set_viewport(w.max(1), h.max(1));
+        if self.fullscreen {
+            let (sx, sy, sw, sh) = ui::image_safe_rect(w.max(1), h.max(1));
+            self.viewer.set_safe_area(sx, sy, sw, sh);
+        } else {
+            self.viewer.clear_safe_area();
+        }
+    }
+
+    fn client_size(hwnd: HWND) -> (u32, u32) {
+        let mut rc = RECT::default();
+        unsafe {
+            let _ = GetClientRect(hwnd, &mut rc);
+        }
+        (
+            (rc.right - rc.left).max(1) as u32,
+            (rc.bottom - rc.top).max(1) as u32,
+        )
+    }
+
+    /// Keep the native frame/backdrop style in sync with the active mode and
+    /// backend: fullscreen is a borderless layered/DComp overlay, windowed is a
+    /// standard Windows frame with an opaque GDI/DComp client area.
+    fn apply_window_styles(&mut self) {
+        let style = if self.fullscreen {
+            WS_POPUP
+        } else {
+            WS_OVERLAPPEDWINDOW
+        };
+        let hwnd = self.hwnd;
+        unsafe {
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            let layered = WS_EX_LAYERED.0 as isize;
+            let no_redirect = WS_EX_NOREDIRECTIONBITMAP.0 as isize;
+            let desired_ex = if self.renderer.uses_direct_composition() {
+                (ex | no_redirect) & !layered
+            } else if self.fullscreen {
+                ex | layered
+            } else {
+                ex & !(layered | no_redirect)
+            };
+            let desired_style = style.0 as isize;
+            if GetWindowLongPtrW(hwnd, GWL_STYLE) == desired_style && ex == desired_ex {
+                return;
+            }
+            let was_visible = IsWindowVisible(hwnd).as_bool();
+            if was_visible {
+                let _ = ShowWindow(hwnd, SW_HIDE);
+            }
+            let _ = SetWindowLongPtrW(hwnd, GWL_STYLE, desired_style);
+            let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, desired_ex);
+            let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
+            let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, flags);
+            if was_visible {
+                let _ = ShowWindow(hwnd, SW_SHOW);
+            }
+        }
+    }
+
+    fn needs_clean_windowed_window(&self) -> bool {
+        if self.fullscreen || self.renderer.uses_direct_composition() {
+            return false;
+        }
+        let ex = unsafe { GetWindowLongPtrW(self.hwnd, GWL_EXSTYLE) };
+        ex & WS_EX_NOREDIRECTIONBITMAP.0 as isize != 0
+    }
+
+    /// Recreate the top-level window so it can switch between the layered /
+    /// DirectComposition fullscreen surface and a plain GDI-capable standard
+    /// window. `WS_EX_NOREDIRECTIONBITMAP` cannot be added after creation and is
+    /// not removable in place, so CPU/layered fallback windows need a fresh
+    /// HWND when entering windowed mode.
+    fn recreate_window(
+        &mut self,
+        style: WINDOW_STYLE,
+        ex_style: WINDOW_EX_STYLE,
+        rect: (i32, i32, i32, i32),
+    ) -> Result<(), String> {
+        let old_hwnd = self.hwnd;
+        let new_hwnd = unsafe {
+            let hinstance =
+                GetModuleHandleW(None).map_err(|err| format!("GetModuleHandleW: {err}"))?;
+            let hwnd = CreateWindowExW(
+                ex_style,
+                w!("MirsaniFotoWindow"),
+                w!("mirsani foto"),
+                style,
+                rect.0,
+                rect.1,
+                rect.2.max(1),
+                rect.3.max(1),
+                None,
+                None,
+                Some(hinstance.into()),
+                None,
+            )
+            .map_err(|err| format!("CreateWindowExW(recreate): {err}"))?;
+            let big_icon = load_brand_icon(
+                hinstance.into(),
+                GetSystemMetrics(SM_CXICON),
+                GetSystemMetrics(SM_CYICON),
+            );
+            let small_icon = load_brand_icon(
+                hinstance.into(),
+                GetSystemMetrics(SM_CXSMICON),
+                GetSystemMetrics(SM_CYSMICON),
+            );
+            if !big_icon.0.is_null() {
+                let _ = SendMessageW(
+                    hwnd,
+                    WM_SETICON,
+                    Some(WPARAM(ICON_BIG as usize)),
+                    Some(LPARAM(big_icon.0 as isize)),
+                );
+            }
+            if !small_icon.0.is_null() {
+                let _ = SendMessageW(
+                    hwnd,
+                    WM_SETICON,
+                    Some(WPARAM(ICON_SMALL as usize)),
+                    Some(LPARAM(small_icon.0 as isize)),
+                );
+            }
+            hwnd
+        };
+        self.recreating_window = true;
+        self.hwnd = new_hwnd;
+        self.renderer.set_hwnd(new_hwnd);
+        unsafe {
+            let _ = DestroyWindow(old_hwnd);
+            self.recreating_window = false;
+            DragAcceptFiles(new_hwnd, true);
+            if self.slideshow_timer_active {
+                let _ = SetTimer(
+                    Some(new_hwnd),
+                    TIMER_SLIDESHOW,
+                    slideshow_interval_ms(),
+                    None,
+                );
+            }
+            if self.anim_timer_active {
+                let _ = SetTimer(Some(new_hwnd), TIMER_ANIM, ANIM_MS, None);
+            }
+            if self.present_timer_active {
+                let _ = SetTimer(Some(new_hwnd), TIMER_PRESENT, PRESENT_POLL_MS, None);
+            }
+            if self.zoom_timer_active {
+                let _ = SetTimer(Some(new_hwnd), TIMER_ZOOM, ZOOM_FRAME_MS, None);
+            }
+            if self.pending_full.is_some() || !self.thumbs.pending.is_empty() {
+                let _ = SetTimer(Some(new_hwnd), TIMER_POLL, POLL_MS, None);
+            }
+        }
+        self.trace.mark("window_recreated");
+        self.update_title();
+        let (cw, ch) = Self::client_size(new_hwnd);
+        self.apply_geometry(rect.0, rect.1, cw as i32, ch as i32);
+        unsafe {
+            let _ = ShowWindow(new_hwnd, SW_SHOW);
+            let _ = SetForegroundWindow(new_hwnd);
+            let _ = UpdateWindow(new_hwnd);
+        }
+        Ok(())
+    }
+
+    fn ensure_windowed_presentation(&mut self, centered: bool) {
+        if !self.needs_clean_windowed_window() {
+            return;
+        }
+        let rect = if centered {
+            Self::compute_windowed_rect(self.monitor_work)
+        } else {
+            let mut wr = RECT::default();
+            if unsafe { GetWindowRect(self.hwnd, &mut wr) }.is_ok() {
+                (wr.left, wr.top, wr.right - wr.left, wr.bottom - wr.top)
+            } else {
+                Self::compute_windowed_rect(self.monitor_work)
+            }
+        };
+        if let Err(err) =
+            self.recreate_window(WS_OVERLAPPEDWINDOW, WINDOW_EX_STYLE(0), rect)
+        {
+            self.trace.mark(&format!("window_recreate_error: {err}"));
+        }
+    }
+
     fn apply_geometry(&mut self, x: i32, y: i32, w: i32, h: i32) {
         self.window_x = x;
         self.window_y = y;
         self.width = w.max(1) as u32;
         self.height = h.max(1) as u32;
-        self.viewer.set_viewport(self.width, self.height);
-        let (sx, sy, sw, sh) = ui::image_safe_rect(self.width, self.height);
-        self.viewer.set_safe_area(sx, sy, sw, sh);
+        self.update_viewer_layout(self.width, self.height);
         if self.zoom_timer_active && !self.viewer.is_zoom_animating() {
             self.stop_zoom_timer();
         }
@@ -1176,6 +1383,8 @@ impl AppState {
                     .is_ok()
             {
                 self.awaiting_upload_redraw = false;
+                self.ensure_windowed_presentation(false);
+                self.apply_window_styles();
                 self.trace.mark("fallback_to_cpu_after_resize");
                 self.update_title();
             }
@@ -1197,15 +1406,26 @@ impl AppState {
                 rect.1,
                 rect.2,
                 rect.3,
-                SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED,
             );
         }
-        self.apply_geometry(rect.0, rect.1, rect.2, rect.3);
+        let (cw, ch) = Self::client_size(self.hwnd);
+        self.apply_geometry(rect.0, rect.1, cw as i32, ch as i32);
     }
 
     fn toggle_window_mode(&mut self) {
         self.fullscreen = !self.fullscreen;
         self.trace.mark(if self.fullscreen { "window_fullscreen" } else { "window_windowed" });
+        self.update_title();
+        self.bar_hover = None;
+        self.bar_pressed = None;
+        self.close_hover = false;
+        self.close_pressed = false;
+        self.filmstrip_visible = false;
+        self.dragging = false;
+        let _ = unsafe { ReleaseCapture() };
+        self.ensure_windowed_presentation(true);
+        self.apply_window_styles();
         self.reposition_current_mode();
     }
 
@@ -1330,9 +1550,7 @@ impl AppState {
         if w != self.width || h != self.height {
             self.width = w;
             self.height = h;
-            self.viewer.set_viewport(w, h);
-            let (sx, sy, sw, sh) = ui::image_safe_rect(w, h);
-            self.viewer.set_safe_area(sx, sy, sw, sh);
+            self.update_viewer_layout(w, h);
             if self.zoom_timer_active && !self.viewer.is_zoom_animating() {
                 self.stop_zoom_timer();
             }
@@ -1342,6 +1560,8 @@ impl AppState {
                     && self.renderer.fallback_to_cpu(self.hwnd, w, h).is_ok()
                 {
                     self.awaiting_upload_redraw = false;
+                    self.ensure_windowed_presentation(false);
+                    self.apply_window_styles();
                     self.trace.mark("fallback_to_cpu_after_resize");
                     self.update_title();
                 }
@@ -1408,12 +1628,17 @@ impl AppState {
     /// writing a new layout (same syntax as `PHOTOVIEWER_TEST_MONITOR_LAYOUT`) to the
     /// file named by `PHOTOVIEWER_TEST_HOTPLUG_LAYOUT_FILE`.
     fn refresh_monitor_after_display_change(&mut self) -> bool {
-        let rect = RectI::new(
-            self.window_x,
-            self.window_y,
-            self.window_x + self.width as i32,
-            self.window_y + self.height as i32,
-        );
+        let mut wr = RECT::default();
+        let rect = if unsafe { GetWindowRect(self.hwnd, &mut wr) }.is_ok() {
+            rect_i(wr)
+        } else {
+            RectI::new(
+                self.window_x,
+                self.window_y,
+                self.window_x + self.width as i32,
+                self.window_y + self.height as i32,
+            )
+        };
         if self.simulated_monitor {
             let Some(file) = std::env::var_os("PHOTOVIEWER_TEST_HOTPLUG_LAYOUT_FILE") else {
                 return false;
@@ -1470,6 +1695,7 @@ impl AppState {
         }
         match self.renderer.try_switch_to_gpu(self.hwnd, self.width, self.height) {
             Ok(()) => {
+                self.apply_window_styles();
                 self.trace.mark("gpu_ready");
                 self.trace.mark(&format!(
                     "presentation_path={}",
@@ -1484,6 +1710,7 @@ impl AppState {
             }
             Err(err) => {
                 self.trace.mark(&format!("gpu_failed: {}", err));
+                self.apply_window_styles();
                 self.update_title();
                 self.redraw();
             }
@@ -1497,13 +1724,23 @@ impl AppState {
                 let mut ps = PAINTSTRUCT::default();
                 let _ = BeginPaint(self.hwnd, &mut ps);
                 let _ = EndPaint(self.hwnd, &ps);
+                if !self.fullscreen {
+                    // Standard framed windows have no layered surface to retain
+                    // pixels across invalidations; repaint from the presenter.
+                    self.render_now(None);
+                }
                 LRESULT(0)
             }
             WM_SIZE => {
-                self.on_resize_event();
+                if wparam.0 != SIZE_MINIMIZED as usize {
+                    self.on_resize_event();
+                }
                 LRESULT(0)
             }
             WM_NCHITTEST => {
+                if !self.fullscreen {
+                    return DefWindowProcW(self.hwnd, msg, wparam, lparam);
+                }
                 let sx = (lparam.0 & 0xffff) as u16 as i16 as i32;
                 let sy = ((lparam.0 >> 16) & 0xffff) as u16 as i16 as i32;
                 let mut pt = POINT { x: sx, y: sy };
@@ -1595,6 +1832,9 @@ impl AppState {
                     self.redraw();
                     return LRESULT(0);
                 }
+                if !self.fullscreen {
+                    return LRESULT(0);
+                }
                 let mut bar_changed = false;
                 let close_hover = ui::close_button_hit(self.width, self.height, x, y);
                 let mut close_changed = false;
@@ -1619,25 +1859,31 @@ impl AppState {
             }
             WM_LBUTTONDOWN => {
                 let (x, y) = lparam_xy(lparam);
-                if ui::close_button_hit(self.width, self.height, x, y) {
-                    self.close_pressed = true;
-                    self.close_hover = true;
-                    self.redraw_dirty(self.close_dirty());
-                    return LRESULT(0);
-                }
-                if let Some(action) = ui::hit_test(self.width, self.height, x, y) {
-                    self.bar_pressed = Some(action);
-                    self.bar_hover = Some(action);
-                    self.redraw_bar();
-                } else if self.fullscreen
-                    && self.current.is_some()
-                    && !self.point_in_image(x, y)
-                    && y < self.height as i32 - 170
-                {
-                    // Clicking the dimmed area outside the photo leaves fullscreen.
-                    self.toggle_window_mode();
-                    return LRESULT(0);
-                } else if self.point_in_image(x, y) && y < self.height as i32 - 170 {
+                if self.fullscreen {
+                    if ui::close_button_hit(self.width, self.height, x, y) {
+                        self.close_pressed = true;
+                        self.close_hover = true;
+                        self.redraw_dirty(self.close_dirty());
+                        return LRESULT(0);
+                    }
+                    if let Some(action) = ui::hit_test(self.width, self.height, x, y) {
+                        self.bar_pressed = Some(action);
+                        self.bar_hover = Some(action);
+                        self.redraw_bar();
+                    } else if self.current.is_some()
+                        && !self.point_in_image(x, y)
+                        && y < self.height as i32 - 170
+                    {
+                        // Clicking the dimmed area outside the photo leaves fullscreen.
+                        self.toggle_window_mode();
+                        return LRESULT(0);
+                    } else if self.point_in_image(x, y) && y < self.height as i32 - 170 {
+                        self.dragging = true;
+                        self.drag_last = (x, y);
+                        let _ = SetCapture(self.hwnd);
+                        self.trace.mark("drag_start");
+                    }
+                } else if self.point_in_image(x, y) {
                     self.dragging = true;
                     self.drag_last = (x, y);
                     let _ = SetCapture(self.hwnd);
@@ -1675,11 +1921,11 @@ impl AppState {
             WM_LBUTTONDBLCLK => {
                 let (x, y) = lparam_xy(lparam);
                 self.dragging = false;
-                if ui::hit_test(self.width, self.height, x, y).is_none()
-                    && !ui::close_button_hit(self.width, self.height, x, y)
-                    && self.point_in_image(x, y)
-                    && y < self.height as i32 - 170
-                {
+                let chrome_ok = !self.fullscreen
+                    || (ui::hit_test(self.width, self.height, x, y).is_none()
+                        && !ui::close_button_hit(self.width, self.height, x, y));
+                let area_ok = !self.fullscreen || y < self.height as i32 - 170;
+                if chrome_ok && area_ok && self.point_in_image(x, y) {
                     if self.viewer.is_fit() {
                         self.viewer.set_actual_size_animated(None);
                     } else {
@@ -1815,7 +2061,9 @@ impl AppState {
                 LRESULT(0)
             }
             WM_DESTROY => {
-                PostQuitMessage(0);
+                if !self.recreating_window {
+                    PostQuitMessage(0);
+                }
                 LRESULT(0)
             }
             _ => DefWindowProcW(self.hwnd, msg, wparam, lparam),
@@ -2080,11 +2328,23 @@ fn real_main() -> Result<(), String> {
             ..Default::default()
         };
         RegisterClassW(&wc);
+        let ex_style = if !fullscreen {
+            WINDOW_EX_STYLE(0)
+        } else if force_cpu {
+            WS_EX_LAYERED
+        } else {
+            WS_EX_LAYERED | WS_EX_NOREDIRECTIONBITMAP
+        };
+        let win_style = if fullscreen {
+            WS_POPUP
+        } else {
+            WS_OVERLAPPEDWINDOW
+        };
         let hwnd = CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_NOREDIRECTIONBITMAP,
+            ex_style,
             class_name,
             w!("mirsani foto"),
-            WS_POPUP,
+            win_style,
             rect.0,
             rect.1,
             rect.2.max(1),

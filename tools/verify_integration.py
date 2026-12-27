@@ -56,6 +56,8 @@ user32.keybd_event.argtypes = [wintypes.BYTE, wintypes.BYTE, wintypes.DWORD, cty
 user32.keybd_event.restype = None
 user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
 user32.FindWindowW.restype = wintypes.HWND
+user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
+user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
 user32.SystemParametersInfoW.argtypes = [wintypes.UINT, wintypes.UINT, ctypes.c_void_p, wintypes.UINT]
 user32.SystemParametersInfoW.restype = wintypes.BOOL
 kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
@@ -74,6 +76,11 @@ VK_LEFT = 0x25
 VK_SPACE = 0x20
 VK_F11 = 0x7A
 SPI_GETWORKAREA = 0x0030
+GWL_STYLE = -16
+GWL_EXSTYLE = -20
+WS_OVERLAPPEDWINDOW = 0x00CF0000
+WS_EX_LAYERED = 0x00080000
+WS_EX_NOREDIRECTIONBITMAP = 0x00200000
 
 EnumWindowsProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
@@ -128,6 +135,13 @@ def get_title(hwnd: int) -> str:
     buf = ctypes.create_unicode_buffer(1024)
     user32.GetWindowTextW(hwnd, buf, 1024)
     return buf.value
+
+
+def window_styles(hwnd: int) -> tuple[int, int]:
+    return (
+        user32.GetWindowLongPtrW(hwnd, GWL_STYLE),
+        user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE),
+    )
 
 
 def get_rect(hwnd: int) -> tuple[int, int, int, int]:
@@ -325,6 +339,13 @@ def main():
         r1 = get_rect(hwnd)
         check(r1 != wa and (r1[2] - r1[0]) < (wa[2] - wa[0]), f"F11 switches to centered smaller layered window {r1}")
         run.wait_event(lambda s: s == "window_windowed")
+        style, exstyle = window_styles(hwnd)
+        check((style & WS_OVERLAPPEDWINDOW) == WS_OVERLAPPEDWINDOW,
+              f"windowed mode uses the native overlapped frame (style={hex(style)})")
+        check((exstyle & WS_EX_LAYERED) == 0,
+              f"windowed mode has an opaque native surface, not WS_EX_LAYERED (exstyle={hex(exstyle)})")
+        check(get_title(hwnd) == "sample_baseline.jpg - mirsani foto",
+              f"windowed title uses the clean native caption ({get_title(hwnd)!r})")
         run.key(VK_F11)
         time.sleep(0.25)
         r2 = get_rect(hwnd)
@@ -562,6 +583,10 @@ def main():
         time.sleep(0.25)
         r1 = get_rect(hwnd)
         check(r1 == (-1088, 156, -192, 884), f"windowed mode centers on simulated second monitor (rect={r1})")
+        style, exstyle = window_styles(hwnd)
+        check((style & WS_OVERLAPPEDWINDOW) == WS_OVERLAPPEDWINDOW
+              and (exstyle & (WS_EX_LAYERED | WS_EX_NOREDIRECTIONBITMAP)) == 0,
+              f"CPU windowed mode uses a clean native frame (style={hex(style)}, exstyle={hex(exstyle)})")
         run.key(VK_F11)
         time.sleep(0.25)
         check(get_rect(hwnd) == (-1280, 0, 0, 1040), "fullscreen returns to simulated second-monitor work area")
