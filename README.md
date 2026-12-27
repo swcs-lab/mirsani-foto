@@ -127,6 +127,39 @@ requested.
 
 CLI: `mirsani_foto.exe [--cpu|--gpu] [--windowed] [image-or-folder]`.
 
+## Installer & default photo viewer
+
+Inno Setup 6 script: `installer\mirsani_foto.iss` (branded setup icon + wizard images).
+Build after `cargo build --release`:
+
+```powershell
+& 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' installer\mirsani_foto.iss
+# -> dist\mirsani-foto-setup-0.1.0.exe
+```
+
+The per-user installer (`PrivilegesRequired=lowest`) installs `mirsani_foto.exe` under
+`%LOCALAPPDATA%\Programs\MirsaniFoto`, adds Start Menu shortcuts **mirsani foto** and
+**mirsani foto - set as default** (plus optional Desktop shortcut), and registers the viewer
+for `.jpg .jpeg .png .tif .tiff .bmp` under `HKCU`:
+`Software\MirsaniFoto\Capabilities` + `Software\RegisteredApplications` (Windows Default Apps
+capabilities), `MirsaniFoto.Image` ProgID, `Software\Classes\Applications\mirsani_foto.exe`
+(Open With / SupportedTypes), and per-extension `OpenWithProgids` values. It does not touch
+the user's current default or protected Windows `UserChoice` hash.
+
+On the Finish page, **Open Windows Default Apps settings to make mirsani foto the default
+photo viewer** is checked by default; it opens
+`ms-settings:defaultapps?registeredAppUser=mirsani%20foto`. Choose **mirsani foto** for the
+image extensions there (Windows 10/11 requires this user confirmation and blocks silent
+default-app hijacking). The same settings page is available later from the Start Menu
+shortcut **mirsani foto - set as default**.
+
+Silent install/uninstall (for testing or deployment):
+
+```powershell
+dist\mirsani-foto-setup-0.1.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+# uninstall via Settings > Apps or <install-dir>\unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+```
+
 ## Build / test
 
 ```powershell
@@ -170,6 +203,11 @@ is unavailable the build continues without the embedded executable icon resource
   first paint / ~68.3 ms image shown**. Original reference warm window+idle ~124–127 ms.
 - Noisy 12 MP preview-first (latest runs): preview shown ~165–212 ms, full ~262–298 ms;
   EXIF upright and ICC 128→188 verified visually.
+- Inno Setup installer built (`dist\mirsani-foto-setup-0.1.0.exe`, ~2.46 MB) and
+  silent-install/uninstall tested: installs the app, writes HKCU Default Apps capabilities +
+  ProgID + `Applications\mirsani_foto.exe` + `OpenWithProgids` + Start Menu shortcuts, and
+  removes only its own registry values on uninstall while preserving other apps' entries
+  (`evidence/installer_test.md`).
 
 ## Remaining limits / risks
 

@@ -35,6 +35,7 @@ Release profile: `opt-level=3`, `lto="fat"`, `codegen-units=1`, **`panic="unwind
 | Library tests | `cargo test --release --lib` | **124 passed, 0 failed, 1 ignored** |
 | Hidden GPU smoke | `cargo test --release --lib hidden_window_gpu_smoke -- --ignored --nocapture` | **1 passed** (~0.21 s) |
 | Release build | `cargo build --release` | OK, viewer ~1.90 MB, fuzz bin ~1.37 MB |
+| Inno installer | `ISCC.exe installer\mirsani_foto.iss` | OK, `dist\mirsani-foto-setup-0.1.0.exe` (~2.46 MB) |
 | Live integration | `python tools/verify_integration.py --no-build` | **77 passed, 0 failed** |
 | Live visual/interaction | `python tools/verify_visual.py` | **67 passed, 0 failed** |
 | Latest fuzz re-run | `fuzz_decoder.exe` seeds (see below) | **21,080 cases + 1,254 preview cases, 0 aborts** |
@@ -303,6 +304,41 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
     `ExtractAssociatedIcon` returns the 32×32 shutter icon
     (`evidence/branding_exe_icon.png`, same mark as `assets/logo_256.png`).
 
+### 3.15 Inno Setup installer & default photo viewer registration
+
+- `installer/mirsani_foto.iss` (Inno Setup 6) + branded `installer/wizard.bmp` (164×314) and
+  `installer/wizard_small.bmp` (55×55) built with the six-blade shutter mark; setup icon uses
+  `assets/mirsani_foto.ico`. Per-user install (`PrivilegesRequired=lowest`,
+  `DefaultDirName={autopf}\MirsaniFoto`, `MinVersion=10.0`, x64), `ChangesAssociations=yes`,
+  LZMA2/ultra64, modern wizard style, version metadata `mirsani foto 0.1.0`.
+- Installs `mirsani_foto.exe` plus Start Menu shortcuts **mirsani foto** and
+  **mirsani foto - set as default** (Desktop shortcut optional task unchecked by default).
+- Registers under HKCU (`HKA` auto-root):
+  `Software\MirsaniFoto\Capabilities` (`ApplicationName`, `ApplicationDescription`,
+  `ApplicationIcon`, `FileAssociations` for `.jpg .jpeg .png .tif .tiff .bmp` →
+  `MirsaniFoto.Image`), `Software\RegisteredApplications` value `mirsani foto`, ProgID
+  `Software\Classes\MirsaniFoto.Image` (`DefaultIcon`, `shell\open\command`),
+  `Software\Classes\Applications\mirsani_foto.exe` (`FriendlyAppName`, `ApplicationIcon`,
+  `shell\open\command`, `SupportedTypes`), and per-extension `OpenWithProgids` values. It
+  does not write the user's existing default or Windows' protected `UserChoice` hash.
+- Finish page post-install checkbox (checked by default) opens
+  `ms-settings:defaultapps?registeredAppUser=mirsani%20foto`; the Start Menu shortcut opens
+  the same page, where Windows 10/11 requires the user to choose mirsani foto as the default
+  for the image extensions. Optional unchecked launch-app checkbox also present.
+- **Verified (`evidence/installer_test.md`):**
+  - `ISCC.exe installer\mirsani_foto.iss` → `Successful compile`, output
+    `dist\mirsani-foto-setup-0.1.0.exe` (2,464,567 bytes); setup `VersionInfo`
+    (`ProductName: mirsani foto`, `FileDescription: mirsani foto setup`,
+    `ProductVersion: 0.1.0`, `CompanyName: mirsani foto`) and extracted setup icon is the
+    shutter mark.
+  - Silent install to isolated dir exit 0; installed exe present; all HKCU capability,
+    RegisteredApplications, ProgID, Applications, SupportedTypes and OpenWithProgids entries
+    queried and confirmed; pre-existing other-app OpenWithProgids entries preserved; both
+    Start Menu shortcuts created.
+  - Silent uninstall exit 0; install dir and shortcuts removed; all owned registry keys/values
+    removed; other apps' OpenWithProgids entries preserved.
+  - `ms-settings` URL protocol handler present (`HKCR\ms-settings`).
+
 ## 4. Startup benchmarks after final changes (warm median of 3)
 
 | Mode | External window+idle | First CPU paint (internal) | GPU ready | Image displayed | Full image |
@@ -338,6 +374,9 @@ interactive on CPU first paint at ~7–8 ms.)
 - OS GDI font appearance varies by installed fonts (bitmap fallback); the caption shutter mark
   is a 20 px raster decoded from embedded PNG (SVG master kept in `assets/`); filmstrip has no
   per-tile hover; three transitions only; menu is a simple native popup.
+- Windows 10/11 protects default-app associations (`UserChoice` hash); the installer registers
+  mirsani foto in Capabilities/Default Apps and opens the Default Apps settings page, but the
+  final "set as default" click must be made by the user in Windows Settings.
 
 ## 6. Evidence
 
@@ -348,6 +387,11 @@ interactive on CPU first paint at ~7–8 ms.)
   zoom intermediate widths).
 - `evidence/branding_caption.png`, `evidence/branding_exe_icon.png` — zoomed caption with
   shutter mark + `mirsani foto`; extracted executable shutter icon.
+- `evidence/installer_test.md` — Inno Setup build, registry/shortcut install verification and
+  clean uninstall verification.
+- `installer/mirsani_foto.iss`, `installer/wizard.bmp`, `installer/wizard_small.bmp` —
+  installer script and branded wizard imagery; `dist\mirsani-foto-setup-0.1.0.exe` is the
+  built setup (release artifact, gitignored).
 - `assets/mirsani_foto_logo.svg`, `assets/mirsani_foto.ico`, `assets/logo_20.png`,
   `assets/logo_256.png`, `assets/mirsani_foto.rc`, `build.rs` — brand asset masters/resource.
 - `evidence/timing_GPU.json`, `evidence/timing_CPU.json` — latest warm startup samples.
