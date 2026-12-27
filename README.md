@@ -237,7 +237,7 @@ is unavailable the build continues without the embedded executable icon resource
 
 ## Remaining limits / risks
 
-- DirectComposition is verified live on this host (including transparent desktop show-through
+- DirectComposition is verified live on this host (including dimmed desktop show-through
   in screenshots), but it recomposes the whole frame on every Present; dirty-rect optimization
   remains only on the CPU/layered GPU fallback paths. If DComp creation fails, GPU stays on the
   layered fallback automatically.

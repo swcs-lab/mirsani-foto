@@ -44,7 +44,7 @@ Release profile: `opt-level=3`, `lto="fat"`, `codegen-units=1`, **`panic="unwind
 
 Run GUI harnesses sequentially (single-instance mutex). Tests isolate settings via
 `PHOTOVIEWER_SETTINGS_PATH`; visual harness uses the teal known background window behind the
-viewer to prove transparent desktop show-through on both DirectComposition and CPU/layered paths.
+viewer to prove dimmed desktop show-through on both DirectComposition and CPU/layered paths.
 
 ## 3. What was implemented/fixed in this loop (and how it was verified)
 
