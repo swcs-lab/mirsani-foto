@@ -1,0 +1,200 @@
+# mirsani foto
+
+<p><img src="assets/logo_256.png" alt="mirsani foto shutter logo" width="72" align="left" style="margin-right:16px"></p>
+
+Native Rust/Win32 photo viewer branded **mirsani foto**. The brand mark is the six-blade
+camera shutter logo supplied as `assets/mirsani_foto_logo.svg`, used as the executable/window
+icon (`assets/mirsani_foto.ico`) and beside the caption mark (`assets/logo_20.png`).
+No code, strings, icons, fonts, or assets are copied from the reference viewer; the UI
+layout/behavior is recreated with procedural drawing, OS-provided runtime fonts, and neutral
+wording. The reference viewer's “Edit” and “Upload” actions are intentionally omitted, as
+requested.
+
+## UI and behavior
+
+- **Borderless fullscreen layered overlay** by default on the monitor under the cursor
+  (monitor work area, per-monitor DPI aware) with transparent desktop show-through.
+  `--windowed` starts centered windowed; `F11` toggles. Transparent desktop areas are
+  click-through (`WM_NCHITTEST` → `HTTRANSPARENT`); image/caption/controls remain interactive.
+- **Centered fit image** with safe area reserving top margin and bottom caption/filmstrip/
+  toolbar slots.
+- **Smooth caption** `"Welcome to mirsani foto"` with the 20 px shutter logo mark beside the
+  text, and smooth `1:1` label rendered at runtime with OS GDI system fonts (Segoe UI/Arial,
+  grayscale antialiasing; no TTF parsing/bundled fonts) and cached masks; built-in 5×7 bitmap
+  fallback if GDI fails. The logo is decoded from embedded `assets/logo_20.png`.
+- **Branded window & executable**: window title uses `mirsani foto` alongside the image name
+  and backend; the overlay/taskbar window icons and `.exe` icon/version metadata are the
+  compiled shutter logo resource (`build.rs` + `assets/mirsani_foto.rc`).
+- **Bottom toolbar** with own procedural icons: zoom `+`, zoom `−`, `1:1`, raised center
+  Play with gray wings, Rotate CCW, Rotate CW, Favorite star, overflow menu. No Edit/Upload.
+- **Hover filmstrip** above toolbar: up to 8 neighbor thumbnails, selected highlight, dark
+  placeholders while loading/unavailable; hides when pointer leaves bottom region.
+- **Slideshow**: auto-advance (default 3.5 s, `PHOTOVIEWER_SLIDESHOW_MS` test override) with
+  three own transitions cycled via `T` or menu: **Crossfade**, **SlideLeft**, **ZoomFade**
+  (~420 ms smoothstep).
+- **Favorite persists** in the viewer's own settings file (case-insensitive path identity).
+- **Overflow menu**: Open…, Fullscreen/Windowed, Cycle Transition, Exit.
+- **Drag-and-drop** (`WM_DROPFILES`), **Ctrl+O** native open dialog, directory argument opens
+  first sorted image, **single-instance mutex** fast exit.
+- Own settings at `%LOCALAPPDATA%\MirsaniFoto\settings.conf` (or
+  `PHOTOVIEWER_SETTINGS_PATH` for tests); no original registry/config formats reused.
+
+## Engine features
+
+- **GPU by default (DirectComposition primary), CPU fallback**: CPU paints the first frame
+  (transparent desktop + caption/toolbar) immediately, then D3D11 takes over. The primary GPU
+  presentation is a **DirectComposition** DXGI composition swapchain (premultiplied BGRA
+  `FLIP_SEQUENTIAL` alpha, `WS_EX_NOREDIRECTIONBITMAP`; the layered flag is hidden/revealed
+  across the style switch so DWM keeps compositing transparent pixels over the desktop).
+  DirectComposition recomposes the whole frame each Present. If DComp is unavailable, GPU runs
+  on the layered `UpdateLayeredWindowIndirect` fallback; device/init errors fall back to CPU.
+  `--cpu`/`PHOTOVIEWER_BACKEND=cpu` forces CPU; `PHOTOVIEWER_FORCE_GPU_FAIL=1` simulates init
+  failure; `PHOTOVIEWER_FORCE_RENDER_FAIL=1` simulates a live mid-session render failure and
+  verifies CPU fallback.
+- **Dirty-rect layered presentation (CPU + layered GPU fallback)**: `UpdateLayeredWindowIndirect`
+  with `prcDirty`; UI-only changes (hover, pressed, favorite, slideshow active, filmstrip
+  show/hide/thumbnail load) recomposite only the affected toolbar/filmstrip rect on CPU and the
+  layered GPU fallback; image/view/transition changes use full-frame updates. The DirectComposition
+  swapchain path ignores dirty rects and fully recomposes each presented frame.
+- **Non-blocking layered GPU readback**: on the layered GPU fallback, render to an offscreen
+  target, partial scissor/dirty update, copy to ring staging textures, `Map(DO_NOT_WAIT)` +
+  `Flush`; returns `RenderOutcome::Pending` and main polls `poll_present()` on a 1 ms timer until
+  `Presented` (no blocking GPU wait).
+- **Asynchronous tile/mip upload + VRAM-aware caches**: missing visible tiles are copied into a
+  bounded request queue (max 64 pending) and uploaded by a background worker owning a D3D11
+  deferred context: texture creation, mip0 `UpdateSubresource` and `GenerateMips` are recorded
+  into a command list, then executed on the immediate context by `poll_present()`. The render
+  call draws a neutral placeholder and returns `Pending` without blocking; main re-renders once
+  uploads settle (`upload_recompose`). Tiles use a 1-texel halo, trilinear **anisotropic (8×)**
+  sampling, and `ByteLruCache` limits **128 MiB** image tiles / **32 MiB** overlays clamped to a
+  fraction of `IDXGIAdapter3::QueryVideoMemoryInfo` local budget (image ≤ budget/4, overlay ≤
+  budget/8, fallback to constants); oversized images (>4096) are tiled.
+- **TDR / device-removal handling**: all D3D11/DXGI/DComposition failures are classified, with
+  `DXGI_ERROR_DEVICE_REMOVED`/`RESET`/`HUNG` querying `ID3D11Device::GetDeviceRemovedReason()`
+  and returning `GPU device removed/reset: ...`; main logs `gpu_render_error` and switches to CPU
+  layered fallback (restoring the layered window style). Hidden smoke exercises simulated
+  device-removal faults at render and poll; integration fault-injects the live fallback branch.
+- **Panic-unwind + subprocess-isolated decoder workers**: release profile uses `panic="unwind"`;
+  decoder/ICC calls are guarded with `catch_unwind`, and in production every decode job runs in a
+  short-lived child process of the same executable (`--decode-worker`, framed `PVDW` protocol over
+  stdout). A third-party decoder panic, hard abort, or allocator OOM terminates only the child;
+  the UI receives a clean error (or skips a failed preview) and keeps running. Fault-injected
+  `abort()` tests verify full-decode error UI + recovery on the next image and preview-worker
+  abort fallback. Library unit tests fall back to in-process guarded decode because the test
+  harness cannot serve as `--decode-worker`.
+- **Fast preview first**: JPEGs >1024 px decode a reduced-IDCT preview (`zune-jpeg` `JpegScale`
+  up to 1/8 + bilinear fallback) with EXIF orientation/ICC; preview is shown first, full
+  resolution replaces pixels without resetting the view.
+- **Decoders**: JPEG (baseline/progressive/grayscale, EXIF orientation), PNG, TIFF,
+  uncompressed 24/32-bit BMP → premultiplied BGRA8 with dimension/pixel guards.
+- **ICC**: JPEG APP2 multi-chunk, PNG iCCP, TIFF tag 34675 → `qcms` conversion to sRGB;
+  sRGB-equivalent skip, invalid/unsupported fallback, alpha preserved.
+- **Async 3-worker pipeline**: preview/full/thumbnail jobs, stale generation cancellation,
+  each job decoded in an isolated child process as above; image LRU cache (160 MiB/4 entries),
+  thumbnail cache for filmstrip.
+- **Multi-monitor**: pure monitor selection/windowed geometry logic in `src/monitor.rs`
+  (unit-tested); main enumerates monitors with `EnumDisplayMonitors`, selects monitor under
+  cursor via nearest-monitor helper, and on `WM_DISPLAYCHANGE`/`WM_DPICHANGED` re-resolves the
+  nearest monitor/work area and repositions the window (windowed mode recenters on the new work
+  area). Test hooks `PHOTOVIEWER_TEST_MONITOR_LAYOUT` + `PHOTOVIEWER_TEST_CURSOR` verify
+  second-monitor placement/windowed/fullscreen; `PHOTOVIEWER_TEST_HOTPLUG_LAYOUT_FILE` lets
+  integration rewrite the simulated layout and post `WM_DISPLAYCHANGE` to verify a live
+  hot-unplug moves the fullscreen window to the remaining monitor.
+- **Smooth animated zoom**: zoom actions animate geometrically over **220 ms** with ease-out
+  cubic easing (no overshoot): wheel notches accumulate on the target and keep the image point
+  under the cursor anchored; Zoom In/Out, `1:1`, fit (`0`), and double-click all animate;
+  dragging cancels the animation and continues from the current frame. Main drives it with a
+  15 ms timer and emits `zoom_anim_start`/`zoom_anim_end frames=N` trace events.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Left / Right | Previous / next supported image (wrap) |
+| Mouse wheel, `+` / `-` | Zoom in / out (smooth 220 ms eased animation) |
+| `0` | Fit to screen |
+| `R` / Shift+`R` | Rotate CW / CCW |
+| Click `1:1` | Actual pixel size |
+| Space / center Play | Toggle slideshow |
+| `T` / Menu → Cycle Transition | Cycle Crossfade → SlideLeft → ZoomFade |
+| Left-drag image | Pan when zoomed |
+| Double-click image | Toggle fit ↔ 1:1 |
+| Ctrl+O / Ctrl+F | Open dialog / toggle Favorite |
+| F11 / Enter | Toggle fullscreen overlay / windowed |
+| Esc | Cancel pressed button / stop slideshow / close |
+| Drop file | Open dropped file/folder list |
+| Toolbar | Zoom in/out, 1:1, Slideshow, Rotate CCW/CW, Favorite, Menu |
+
+CLI: `mirsani_foto.exe [--cpu|--gpu] [--windowed] [image-or-folder]`.
+
+## Build / test
+
+```powershell
+cargo test --release
+cargo build --release
+# GUI harnesses must run sequentially (single-instance mutex):
+python tools/verify_integration.py --no-build
+python tools/verify_visual.py
+.\target\release\fuzz_decoder.exe --iters 500
+```
+
+Release profile: `opt-level=3`, `lto="fat"`, `codegen-units=1`, **`panic="unwind"`**,
+`strip=true`; `#![windows_subsystem = "windows"]`; binary ~1.90 MB (fuzz bin ~1.37 MB).
+`build.rs` compiles `assets/mirsani_foto.rc` with Windows SDK `rc.exe` (searched via `RC`,
+`PATH`, then Windows Kits) to embed `assets/mirsani_foto.ico` and version metadata; if `rc.exe`
+is unavailable the build continues without the embedded executable icon resource.
+
+## Verification summary (see [VERIFICATION.md](VERIFICATION.md) and `evidence/`)
+
+- `cargo test --release --lib`: **124 passed, 0 failed, 1 ignored** (smooth animated zoom,
+  GDI smooth text, transitions, monitor logic, settings/favorites, dirty CPU/layered paths,
+  async uploads/tiles/byte-LRU/VRAM clamp, TDR classification + simulated faults, DComp
+  tests, catch-unwind release test, decode-worker protocol, ICC/preview/decoders).
+- Hidden-window GPU smoke (`render::tests::hidden_window_gpu_smoke -- --ignored`):
+  **passed** (DComp primary path + window-style transition/restore, layered dirty/async
+  presentation, async tile upload hold/poll/recompose, mips/tiles + anisotropic sampling,
+  crossfade opacity, render/poll device-removal fault injection → CPU fallback, layered-only
+  GPU fallback).
+- `tools/verify_integration.py`: **77 passed, 0 failed** (branded `mirsani foto` title +
+  `WM_GETICON` small/big icon handles, DComp presentation check, simulated monitor hot-unplug,
+  decoder child-process abort isolation for full + preview workers, smooth zoom trace).
+- `tools/verify_visual.py`: **67 passed, 0 failed** (shutter logo + caption pixels verified in
+  real screenshots; real DComp transparency over the teal background window; real OS
+  `SendInput`/mouse-event hit-test, wheel, drag and toolbar click; real wheel zoom captured
+  mid-animation widths `1136 → 1255 → 1305 → 1361 → 1395 → 1417 → 1420` over 14 frames).
+- Decoder fuzz: **113,680 mutation cases + 6,702 preview cases across campaigns, 0 aborts**
+  (`evidence/fuzz_campaign.md`, `evidence/fuzz_campaign_post_fix.md`; latest re-run under
+  panic-unwind = 21,080 + 1,254 preview, plus `abort()` isolation tests in integration).
+- Warm startup medians (this host, final integration run): **GPU ~103.3 ms idle / ~8.1 ms
+  first paint / ~81.8 ms GPU ready / ~134.3 ms image shown**; **CPU ~43.1 ms idle / ~7.6 ms
+  first paint / ~68.3 ms image shown**. Original reference warm window+idle ~124–127 ms.
+- Noisy 12 MP preview-first (latest runs): preview shown ~165–212 ms, full ~262–298 ms;
+  EXIF upright and ICC 128→188 verified visually.
+
+## Remaining limits / risks
+
+- DirectComposition is verified live on this host (including transparent desktop show-through
+  in screenshots), but it recomposes the whole frame on every Present; dirty-rect optimization
+  remains only on the CPU/layered GPU fallback paths. If DComp creation fails, GPU stays on the
+  layered fallback automatically.
+- Tile/mip GPU upload is asynchronous/off-thread, but tile row packing into the upload request
+  is a CPU copy on the render thread, and a placeholder tile can be visible for one or more
+  refresh cycles on cache miss before the automatic recompose. Decoders still produce full
+  in-memory `ImageBuffer`s (no file-streamed tiling). VRAM budgeting is a heuristic fraction of
+  the reported local budget; oversized overlay caches fall back to re-rendering, and anisotropy
+  is fixed at 8× with a 1-texel mip halo (very heavy minification across internal tile edges can
+  still show a slight seam).
+- Decoder OOM/abort/panic is isolated in a child process, but one child is spawned per decode
+  job (~20 ms spawn cost on this host; included in the warm timings above). Normal exits close
+  the job queue and join in-flight workers (bounded 1.5 s wait) so their decoder children are
+  reaped before process exit; an abrupt external kill of the parent can still leave a child
+  running briefly.
+- Physical multi-monitor hot-plug and real hardware TDR/device-removal cannot be physically
+  induced on this single-monitor host: monitor selection/hot-plug logic is unit-tested plus
+  app-level simulated layout and simulated hot-unplug; TDR classification and CPU fallback are
+  verified with hidden-smoke device-removal fault injection and live
+  `PHOTOVIEWER_FORCE_RENDER_FAIL=1` fault injection.
+- Caption/text uses OS GDI face (`Segoe UI`/Arial fallback); exact font rendering varies by
+  installed OS fonts, bitmap fallback is crisp 5×7; the caption shutter mark is a 20 px
+  raster decodable from embedded PNG (source SVG retained in `assets/`); only three
+  transitions; favorite state persists per path; no per-tile filmstrip hover.

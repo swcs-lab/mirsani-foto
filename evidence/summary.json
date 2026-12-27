@@ -1,0 +1,314 @@
+{
+  "passed": 77,
+  "failed": 0,
+  "results": [
+    {
+      "ok": true,
+      "msg": "GPU by default active with mirsani foto branding (event=gpu_ready, title='sample_baseline.jpg - mirsani foto (GPU (D3D11))')"
+    },
+    {
+      "ok": true,
+      "msg": "window has branded shutter icon handles (small=832243475, big=178848187)"
+    },
+    {
+      "ok": true,
+      "msg": "GPU primary path presents via DirectComposition swapchain (presentation_path=dcomp)"
+    },
+    {
+      "ok": true,
+      "msg": "default window is borderless fullscreen work area (0, 0, 1920, 1046) == (0, 0, 1920, 1046)"
+    },
+    {
+      "ok": true,
+      "msg": "baseline JPEG full decode displayed"
+    },
+    {
+      "ok": true,
+      "msg": "next key navigates to sample_orient6.jpg (title='sample_orient6.jpg - mirsani foto (GPU (D3D11))')"
+    },
+    {
+      "ok": true,
+      "msg": "prev key navigates to sample_baseline.jpg (title='sample_baseline.jpg - mirsani foto (GPU (D3D11))')"
+    },
+    {
+      "ok": true,
+      "msg": "F11 switches to centered smaller layered window (288, 157, 1632, 889)"
+    },
+    {
+      "ok": true,
+      "msg": "second F11 returns to fullscreen work area (0, 0, 1920, 1046)"
+    },
+    {
+      "ok": true,
+      "msg": "WM_DISPLAYCHANGE/WM_DPICHANGED work-area handler keeps fullscreen rect cleanly"
+    },
+    {
+      "ok": true,
+      "msg": "slideshow auto-advances to sample_orient6.jpg"
+    },
+    {
+      "ok": true,
+      "msg": "slideshow crossfade transition ran for 421.9 ms"
+    },
+    {
+      "ok": true,
+      "msg": "slideshow stop logged"
+    },
+    {
+      "ok": true,
+      "msg": "clean exit code 0"
+    },
+    {
+      "ok": true,
+      "msg": "CPU flag forces CPU backend (title='sample_rgba.png - mirsani foto (CPU)')"
+    },
+    {
+      "ok": true,
+      "msg": "CPU mode decodes RGBA PNG and displays"
+    },
+    {
+      "ok": true,
+      "msg": "CPU mode clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "format sample_rgb.tiff displayed (image_full_displayed backend=CPU at 66.6 ms internal)"
+    },
+    {
+      "ok": true,
+      "msg": "format sample_rgb.tiff clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "format sample_24.bmp displayed (image_full_displayed backend=CPU at 61.5 ms internal)"
+    },
+    {
+      "ok": true,
+      "msg": "format sample_24.bmp clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "format sample_progressive.jpg displayed (image_full_displayed backend=CPU at 71.8 ms internal)"
+    },
+    {
+      "ok": true,
+      "msg": "format sample_progressive.jpg clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "format sample_orient6.jpg displayed (image_full_displayed backend=CPU at 58.8 ms internal)"
+    },
+    {
+      "ok": true,
+      "msg": "format sample_orient6.jpg clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "corrupt image shows non-modal error title (title='Unable to open corrupt.jpg - mirsani foto (CPU)')"
+    },
+    {
+      "ok": true,
+      "msg": "corrupt image logs decode_error"
+    },
+    {
+      "ok": true,
+      "msg": "corrupt image clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "simulated GPU failure stays on CPU fallback (title='sample_baseline.jpg - mirsani foto (CPU)')"
+    },
+    {
+      "ok": true,
+      "msg": "GPU failure logs gpu_failed"
+    },
+    {
+      "ok": true,
+      "msg": "GPU fallback clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "directory argument opens first sorted image big_12mp.jpg"
+    },
+    {
+      "ok": true,
+      "msg": "folder argument clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "second instance exits quickly with code 0 (rc=0)"
+    },
+    {
+      "ok": true,
+      "msg": "second instance creates no window"
+    },
+    {
+      "ok": true,
+      "msg": "first instance remains running after second launches"
+    },
+    {
+      "ok": true,
+      "msg": "first instance clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "Favorite writes path to own settings file"
+    },
+    {
+      "ok": true,
+      "msg": "favorite-on run clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "Favorite state restores after restart"
+    },
+    {
+      "ok": true,
+      "msg": "favorite-off restart clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "live SlideLeft slideshow transition ran for 439.7 ms"
+    },
+    {
+      "ok": true,
+      "msg": "transition cycle run clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "live simulated GPU render failure switches app to CPU fallback (title='sample_baseline.jpg - mirsani foto (CPU)')"
+    },
+    {
+      "ok": true,
+      "msg": "live fallback_to_cpu logged"
+    },
+    {
+      "ok": true,
+      "msg": "live GPU fallback run clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "multi-monitor simulation selects monitor under cursor work area (rect=(-1280, 0, 0, 1040))"
+    },
+    {
+      "ok": true,
+      "msg": "windowed mode centers on simulated second monitor (rect=(-1088, 156, -192, 884))"
+    },
+    {
+      "ok": true,
+      "msg": "fullscreen returns to simulated second-monitor work area"
+    },
+    {
+      "ok": true,
+      "msg": "simulated monitor hot-unplug moves fullscreen window to primary work area (rect=(0, 0, 1920, 1040))"
+    },
+    {
+      "ok": true,
+      "msg": "viewer remains alive after simulated display hot-unplug"
+    },
+    {
+      "ok": true,
+      "msg": "simulated multi-monitor run clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "WM_DROPFILES switches to dropped image (title='sample_rgba.png - mirsani foto (CPU)')"
+    },
+    {
+      "ok": true,
+      "msg": "dropped image decoded and displayed"
+    },
+    {
+      "ok": true,
+      "msg": "drag-drop run clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "open-file dialog is created (hwnd=15796732)"
+    },
+    {
+      "ok": true,
+      "msg": "open dialog closes/cancels cleanly"
+    },
+    {
+      "ok": true,
+      "msg": "viewer remains responsive after cancelling open dialog"
+    },
+    {
+      "ok": true,
+      "msg": "viewer title unchanged after cancelling open dialog"
+    },
+    {
+      "ok": true,
+      "msg": "open-dialog run clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "fault-injected decoder abort ran and was consumed in child worker"
+    },
+    {
+      "ok": true,
+      "msg": "viewer UI survives decoder child process abort"
+    },
+    {
+      "ok": true,
+      "msg": "aborted full decode surfaces non-modal error ('Unable to open sample_rgba.png - mirsani foto (CPU)')"
+    },
+    {
+      "ok": true,
+      "msg": "subsequent image decodes normally in fresh worker ('big_12mp.jpg - mirsani foto (CPU)')"
+    },
+    {
+      "ok": true,
+      "msg": "viewer still alive after recovery decode"
+    },
+    {
+      "ok": true,
+      "msg": "decoder full-abort isolation run clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "fault-injected preview worker abort ran in child process"
+    },
+    {
+      "ok": true,
+      "msg": "viewer survives preview worker abort and displays full image"
+    },
+    {
+      "ok": true,
+      "msg": "decoder preview-abort isolation run clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "noisy 12MP preview-first (GPU): preview 175.6 ms, full 297.5 ms (request 22.9)"
+    },
+    {
+      "ok": true,
+      "msg": "noisy 12MP GPU clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "noisy 12MP preview-first (CPU): preview 164.9 ms, full 261.9 ms (request 22.2)"
+    },
+    {
+      "ok": true,
+      "msg": "noisy 12MP CPU clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "GPU warm window+idle median 103.3 ms < 300 ms"
+    },
+    {
+      "ok": true,
+      "msg": "GPU image displayed internal median 134.3 ms < 500 ms"
+    },
+    {
+      "ok": true,
+      "msg": "CPU warm window+idle median 43.1 ms < 300 ms"
+    },
+    {
+      "ok": true,
+      "msg": "CPU image displayed internal median 68.3 ms < 500 ms"
+    }
+  ]
+}

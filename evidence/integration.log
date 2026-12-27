@@ -1,0 +1,83 @@
+testdata sorted: ['big_12mp.jpg', 'big_noisy_12mp.jpg', 'corrupt.jpg', 'sample_24.bmp', 'sample_baseline.jpg', 'sample_orient6.jpg', 'sample_progressive.jpg', 'sample_rgb.png', 'sample_rgb.tiff', 'sample_rgba.png']
+primary work area: (0, 0, 1920, 1046)
+PASS GPU by default active with mirsani foto branding (event=gpu_ready, title='sample_baseline.jpg - mirsani foto (GPU (D3D11))')
+PASS window has branded shutter icon handles (small=832243475, big=178848187)
+PASS GPU primary path presents via DirectComposition swapchain (presentation_path=dcomp)
+PASS default window is borderless fullscreen work area (0, 0, 1920, 1046) == (0, 0, 1920, 1046)
+PASS baseline JPEG full decode displayed
+PASS next key navigates to sample_orient6.jpg (title='sample_orient6.jpg - mirsani foto (GPU (D3D11))')
+PASS prev key navigates to sample_baseline.jpg (title='sample_baseline.jpg - mirsani foto (GPU (D3D11))')
+PASS F11 switches to centered smaller layered window (288, 157, 1632, 889)
+PASS second F11 returns to fullscreen work area (0, 0, 1920, 1046)
+PASS WM_DISPLAYCHANGE/WM_DPICHANGED work-area handler keeps fullscreen rect cleanly
+PASS slideshow auto-advances to sample_orient6.jpg
+PASS slideshow crossfade transition ran for 421.9 ms
+PASS slideshow stop logged
+PASS clean exit code 0
+PASS CPU flag forces CPU backend (title='sample_rgba.png - mirsani foto (CPU)')
+PASS CPU mode decodes RGBA PNG and displays
+PASS CPU mode clean exit 0
+PASS format sample_rgb.tiff displayed (image_full_displayed backend=CPU at 66.6 ms internal)
+PASS format sample_rgb.tiff clean exit 0
+PASS format sample_24.bmp displayed (image_full_displayed backend=CPU at 61.5 ms internal)
+PASS format sample_24.bmp clean exit 0
+PASS format sample_progressive.jpg displayed (image_full_displayed backend=CPU at 71.8 ms internal)
+PASS format sample_progressive.jpg clean exit 0
+PASS format sample_orient6.jpg displayed (image_full_displayed backend=CPU at 58.8 ms internal)
+PASS format sample_orient6.jpg clean exit 0
+PASS corrupt image shows non-modal error title (title='Unable to open corrupt.jpg - mirsani foto (CPU)')
+PASS corrupt image logs decode_error
+PASS corrupt image clean exit 0
+PASS simulated GPU failure stays on CPU fallback (title='sample_baseline.jpg - mirsani foto (CPU)')
+PASS GPU failure logs gpu_failed
+PASS GPU fallback clean exit 0
+PASS directory argument opens first sorted image big_12mp.jpg
+PASS folder argument clean exit 0
+PASS second instance exits quickly with code 0 (rc=0)
+PASS second instance creates no window
+PASS first instance remains running after second launches
+PASS first instance clean exit 0
+PASS Favorite writes path to own settings file
+PASS favorite-on run clean exit 0
+PASS Favorite state restores after restart
+PASS favorite-off restart clean exit 0
+PASS live SlideLeft slideshow transition ran for 439.7 ms
+PASS transition cycle run clean exit 0
+PASS live simulated GPU render failure switches app to CPU fallback (title='sample_baseline.jpg - mirsani foto (CPU)')
+PASS live fallback_to_cpu logged
+PASS live GPU fallback run clean exit 0
+PASS multi-monitor simulation selects monitor under cursor work area (rect=(-1280, 0, 0, 1040))
+PASS windowed mode centers on simulated second monitor (rect=(-1088, 156, -192, 884))
+PASS fullscreen returns to simulated second-monitor work area
+PASS simulated monitor hot-unplug moves fullscreen window to primary work area (rect=(0, 0, 1920, 1040))
+PASS viewer remains alive after simulated display hot-unplug
+PASS simulated multi-monitor run clean exit 0
+PASS WM_DROPFILES switches to dropped image (title='sample_rgba.png - mirsani foto (CPU)')
+PASS dropped image decoded and displayed
+PASS drag-drop run clean exit 0
+PASS open-file dialog is created (hwnd=15796732)
+PASS open dialog closes/cancels cleanly
+PASS viewer remains responsive after cancelling open dialog
+PASS viewer title unchanged after cancelling open dialog
+PASS open-dialog run clean exit 0
+PASS fault-injected decoder abort ran and was consumed in child worker
+PASS viewer UI survives decoder child process abort
+PASS aborted full decode surfaces non-modal error ('Unable to open sample_rgba.png - mirsani foto (CPU)')
+PASS subsequent image decodes normally in fresh worker ('big_12mp.jpg - mirsani foto (CPU)')
+PASS viewer still alive after recovery decode
+PASS decoder full-abort isolation run clean exit 0
+PASS fault-injected preview worker abort ran in child process
+PASS viewer survives preview worker abort and displays full image
+PASS decoder preview-abort isolation run clean exit 0
+PASS noisy 12MP preview-first (GPU): preview 175.6 ms, full 297.5 ms (request 22.9)
+PASS noisy 12MP GPU clean exit 0
+PASS noisy 12MP preview-first (CPU): preview 164.9 ms, full 261.9 ms (request 22.2)
+PASS noisy 12MP CPU clean exit 0
+GPU warm startup samples: [{"idle_ms": 98.3, "window_ms": 98.8, "first_paint_ms": 7.0, "gpu_ready_ms": 78.2, "image_displayed_ms": 121.2, "image_full_ms": 121.1}, {"idle_ms": 110.4, "window_ms": 111.0, "first_paint_ms": 9.1, "gpu_ready_ms": 88.1, "image_displayed_ms": 137.0, "image_full_ms": 136.9}, {"idle_ms": 103.3, "window_ms": 103.7, "first_paint_ms": 8.1, "gpu_ready_ms": 81.8, "image_displayed_ms": 134.3, "image_full_ms": 134.2}]
+PASS GPU warm window+idle median 103.3 ms < 300 ms
+PASS GPU image displayed internal median 134.3 ms < 500 ms
+CPU warm startup samples: [{"idle_ms": 43.1, "window_ms": 43.6, "first_paint_ms": 7.2, "gpu_ready_ms": null, "image_displayed_ms": 68.9, "image_full_ms": 68.8}, {"idle_ms": 42.1, "window_ms": 42.7, "first_paint_ms": 7.6, "gpu_ready_ms": null, "image_displayed_ms": 66.0, "image_full_ms": 65.9}, {"idle_ms": 45.4, "window_ms": 45.8, "first_paint_ms": 7.7, "gpu_ready_ms": null, "image_displayed_ms": 68.3, "image_full_ms": 68.2}]
+PASS CPU warm window+idle median 43.1 ms < 300 ms
+PASS CPU image displayed internal median 68.3 ms < 500 ms
+
+SUMMARY: 77 passed, 0 failed

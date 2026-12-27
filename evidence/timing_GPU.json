@@ -1,0 +1,26 @@
+[
+  {
+    "idle_ms": 98.3,
+    "window_ms": 98.8,
+    "first_paint_ms": 7.0,
+    "gpu_ready_ms": 78.2,
+    "image_displayed_ms": 121.2,
+    "image_full_ms": 121.1
+  },
+  {
+    "idle_ms": 110.4,
+    "window_ms": 111.0,
+    "first_paint_ms": 9.1,
+    "gpu_ready_ms": 88.1,
+    "image_displayed_ms": 137.0,
+    "image_full_ms": 136.9
+  },
+  {
+    "idle_ms": 103.3,
+    "window_ms": 103.7,
+    "first_paint_ms": 8.1,
+    "gpu_ready_ms": 81.8,
+    "image_displayed_ms": 134.3,
+    "image_full_ms": 134.2
+  }
+]
