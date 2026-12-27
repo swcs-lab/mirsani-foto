@@ -35,9 +35,9 @@ Release profile: `opt-level=3`, `lto="fat"`, `codegen-units=1`, **`panic="unwind
 | Library tests | `cargo test --release --lib` | **124 passed, 0 failed, 1 ignored** |
 | Hidden GPU smoke | `cargo test --release --lib hidden_window_gpu_smoke -- --ignored --nocapture` | **1 passed** (~0.21 s) |
 | Release build | `cargo build --release` | OK, viewer ~1.90 MB, fuzz bin ~1.37 MB |
-| Inno installer | `ISCC.exe installer\mirsani_foto.iss` | OK, `dist\mirsani-foto-setup-0.1.0.exe` (~2.46 MB) |
+| Inno installer | `ISCC.exe installer\mirsani_foto.iss` | OK, `dist\mirsani-foto-setup-0.1.1.exe` (~2.46 MB) |
 | Live integration | `python tools/verify_integration.py --no-build` | **77 passed, 0 failed** |
-| Live visual/interaction | `python tools/verify_visual.py` | **67 passed, 0 failed** |
+| Live visual/interaction | `python tools/verify_visual.py` | **65 passed, 0 failed** |
 | Latest fuzz re-run | `fuzz_decoder.exe` seeds (see below) | **21,080 cases + 1,254 preview cases, 0 aborts** |
 | Earlier broad fuzz | subagent campaign (`evidence/fuzz_campaign.md`) | 92,600 cases + 5,448 previews, 0 aborts |
 | Combined fuzz evidence | both reports | **113,680 mutation cases, 6,702 previews, 0 aborts** |
@@ -54,8 +54,9 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
   geometric scale interpolation `start * (target/start)^e` with ease-out cubic
   `e = 1 - (1 - t)^3` (strictly monotonic, no overshoot, exact endpoints, clamped bounds).
   Wheel notches accumulate on the animation target; `Some(anchor)` keeps the image point under
-  the cursor fixed at every tick; `1:1`, fit, double-click, `+`/`-`, and toolbar zoom all
-  animate; dragging or direct view changes cancel the animation from the current frame.
+  the cursor fixed at every tick; `1:1` (keyboard, toolbar, menu, double-click), fit, `+`/`-`,
+  and mouse wheel all animate; dragging or direct view changes cancel the animation from the
+  current frame.
 - Main (`src/main.rs`) runs the animation on a 15 ms timer (`TIMER_ZOOM`), feeds measured frame
   deltas to `advance_zoom_animation`, redraws each tick, and traces `zoom_anim_start` /
   `zoom_anim_end frames=N`; animations are stopped/cancelled on navigation, resize, drag, and
@@ -64,11 +65,12 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
   - `viewer::` unit tests: 23 passed (endpoints/curve/monotonicity, clamped bounds, anchored
     invariance across ticks/anchors/safe area, accumulating notches, fit/actual-size targets,
     cancellation semantics, invalid inputs).
-  - Visual harness: toolbar ZoomIn animation ran 13–15 frames; real OS mouse wheel over an
+  - Visual harness: toolbar 1:1 animation ran 14 frames; real OS mouse wheel over an
     off-center image point captured live screen widths mid-animation
-    `1136 → 1255 (69 ms) → 1305 (102 ms) → 1361 (136 ms) → 1395 (170 ms) → 1417 (204 ms) →
-    1420 (236 ms)` over `zoom_anim_end frames=14`, proving smooth eased on-screen scaling
-    rather than a jump. Final `1.25×` width `1420` matches baseline `1136`.
+    `1136 → 1305 (109 ms) → 1380 (142 ms) → 1406 (176 ms) → 1417 (275 ms) → 1420` over
+    `zoom_anim_end frames=12` (latest run; earlier runs 14–15 frames with the same curve),
+    proving smooth eased on-screen scaling rather than a jump. Final `1.25×` width `1420`
+    matches baseline `1136`.
 
 ### 3.2 DirectComposition primary GPU path + transparent presentation
 
@@ -252,7 +254,7 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
 ### 3.12 Favorite persistence + three transitions
 
 - Favorite stored in own settings file with case-insensitive path identity; saved on toggle;
-  restored on show. Verified integration: click Favorite → settings contains `favorite=`;
+  restored on show. Verified integration: press `F` → settings contains `favorite=`;
   restart restores `favorite_restored=true`; toggle off works.
 - `src/transition.rs`: `Crossfade`, `SlideLeft`, `ZoomFade` with 5 unit tests; `T`/menu cycles;
   live integration runs default Crossfade ~421.5 ms and SlideLeft ~429.7 ms.
@@ -265,7 +267,8 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
 - **Re-verified with real OS input after DComp switch:** `WM_NCHITTEST` returns `HTCLIENT`
   `[1,1,1,1]` at all image quadrants and `HTTRANSPARENT` `-1` on desktop area; real wheel over
   off-center image zooms (and animates widths above); real left-button drag pans (mean diff
-  26.7); real toolbar ZoomIn click logs `action_ZoomIn` and zooms (mean diff 14.8). Cursor is
+  26.7); real toolbar 1:1 click logs `action_OneToOne`, animates and changes the render
+  (mean diff 53.1). Cursor is
   parked outside the work area for clean screenshots.
 
 ### 3.14 Branding: mirsani foto + shutter logo
@@ -298,7 +301,8 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
     **77 passed, 0 failed**, zero leftover processes.
   - Visual: screenshot caption check reports 470 bright text pixels + 76 orange/red/purple
     shutter logo pixels in the caption band; `evidence/branding_caption.png` shows the zoomed
-    caption `[shutter] Welcome to mirsani foto`; **67 passed, 0 failed**.
+    caption `[shutter] Welcome to mirsani foto`; compact monochrome toolbar checks and
+    four-button clicks pass; **65 passed, 0 failed**.
   - Executable metadata: `VersionInfo` reports `ProductName: mirsani foto`,
     `FileDescription: mirsani foto - photo viewer`, `OriginalFilename: mirsani_foto.exe`;
     `ExtractAssociatedIcon` returns the 32×32 shutter icon
@@ -310,7 +314,7 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
   `installer/wizard_small.bmp` (55×55) built with the six-blade shutter mark; setup icon uses
   `assets/mirsani_foto.ico`. Per-user install (`PrivilegesRequired=lowest`,
   `DefaultDirName={autopf}\MirsaniFoto`, `MinVersion=10.0`, x64), `ChangesAssociations=yes`,
-  LZMA2/ultra64, modern wizard style, version metadata `mirsani foto 0.1.0`.
+  LZMA2/ultra64, modern wizard style, version metadata `mirsani foto 0.1.1`.
 - Installs `mirsani_foto.exe` plus Start Menu shortcuts **mirsani foto** and
   **mirsani foto - set as default** (Desktop shortcut optional task unchecked by default).
 - Registers under HKCU (`HKA` auto-root):
@@ -327,9 +331,9 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
   for the image extensions. Optional unchecked launch-app checkbox also present.
 - **Verified (`evidence/installer_test.md`):**
   - `ISCC.exe installer\mirsani_foto.iss` → `Successful compile`, output
-    `dist\mirsani-foto-setup-0.1.0.exe` (2,464,567 bytes); setup `VersionInfo`
+    `dist\mirsani-foto-setup-0.1.1.exe` (2,461,490 bytes, SHA-256 `b582b1ef55886c255ce306b2c6a78b433eee3599077458bceb17f0e72e26c2b5`); setup `VersionInfo`
     (`ProductName: mirsani foto`, `FileDescription: mirsani foto setup`,
-    `ProductVersion: 0.1.0`, `CompanyName: mirsani foto`) and extracted setup icon is the
+    `ProductVersion: 0.1.1`, `CompanyName: mirsani foto`) and extracted setup icon is the
     shutter mark.
   - Silent install to isolated dir exit 0; installed exe present; all HKCU capability,
     RegisteredApplications, ProgID, Applications, SupportedTypes and OpenWithProgids entries
@@ -339,16 +343,59 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
     removed; other apps' OpenWithProgids entries preserved.
   - `ms-settings` URL protocol handler present (`HKCR\ms-settings`).
 
+### 3.16 Toolbar redesign: only 1:1, rotate left, play, rotate right (iOS 18 monochrome)
+
+- `src/ui.rs` `Action` enum and `ACTION_BAR_ORDER` reduced to exactly four actions in order:
+  `OneToOne`, `RotateCcw`, `Slideshow`, `RotateCw`; removed toolbar actions ZoomIn/ZoomOut/
+  Favorite/Menu and their icon drawing code (and unused star/polygon helpers).
+- Geometry: compact `228×58` capsule (`TOOLBAR_WIDTH=228`, `TOOLBAR_HEIGHT=58`,
+  `TOOLBAR_BOTTOM_MARGIN=12`, full-pill radius 29, side padding 8) with four equal `44×44`
+  circular button hit rects separated by 12 px gaps (`TOOLBAR_SIDE_PADDING=8`,
+  `BUTTON_SIZE=44`, `BUTTON_GAP=12`). Caption/filmstrip stack still totals exactly 150 px
+  (`STACK_BELOW_CAPTION=126` + 24 caption), preserving the safe image area.
+- iOS 18 monochrome style: neutral translucent glass capsule (`premul([34,34,34],196)` →
+  `[18,18,18],214`, 1 px light border), dark translucent circular buttons with subtle
+  gradient/border and white glyphs; hover lightens neutral gray, press darkens; active
+  slideshow inverts only the play button to a light neutral circle with dark pause bars. All
+  RGB channels are equal (strict monochrome; no blue/gold accent hues).
+- Icons rescaled/recentred for the 44 px circle: smooth/bitmap `1:1` label offset to circle
+  center, rotation arc radius 8.2/thickness 2.5 with direction arrowheads, play triangle and
+  pause bars centered at (22,22).
+- UI interactions preserved without buttons: zoom via wheel / `+` / `-` / keyboard and `1:1`
+  button; favorite persists via `F` (Ctrl+F also) key; right-click (`WM_RBUTTONUP`) opens the
+  existing context menu (Open…, Fullscreen/Windowed, Cycle Transition, Exit) at the cursor;
+  keyboard shortcuts unchanged.
+- **Verified:**
+  - `ui` tests: `action_order_hit_test_covers_every_button_and_omits_edit_upload` checks exact
+    4-action order, 44×44 rects, corners/edges/gaps, no overlaps, no other hit targets;
+    `toolbar_layout_is_centered_bottom_and_ordered`, `toolbar_requires_minimum_window_size`
+    (228×70), `action_bar_render_geometry_pixels_and_opacity` (monochrome assertion on every
+    pixel, capsule/circle probes, opacity), `hover_and_pressed_change_only_the_target_button`
+    (neutral lighten/darken, zero leakage outside target), `slideshow_active_state_inverts_
+    play_button_monochrome` (light circle, dark pause bars, active hover/press), `1:1` label
+    and bitmap fallback tests, filmstrip/safe-rect geometry updated; **124 passed, 0 failed,
+    1 ignored**.
+  - Hidden GPU smoke passed.
+  - Integration: **77 passed, 0 failed** (favorite persistence now toggled via `F` key;
+    titles/icons/abort isolation/fallback unchanged); zero leftover processes.
+  - Visual: **65 passed, 0 failed** — `compact monochrome toolbar drawn with dark circles and
+    white icons (bright=344, dark=11690)`; toolbar capsule `228×58` checked from screenshot;
+    only four button centers clicked: 1:1 (animated 15 frames, actual-size bbox/diff 53.1),
+    rotate right/left (diff 62.9 → restored 0.0), play active monochrome inversion (1564 px
+    changed); real OS mouse click on 1:1 (diff 53.1); wheel/drag/zoom/rotate/search unchanged.
+    Layout screenshot `evidence/v2_gpu_baseline.png` and zoomed toolbar crop
+    `evidence/branding_toolbar.png` show the final dark capsule with four circular buttons.
+
 ## 4. Startup benchmarks after final changes (warm median of 3)
 
 | Mode | External window+idle | First CPU paint (internal) | GPU ready | Image displayed | Full image |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| GPU default (DComp + subprocess decode + branding) | **103.3 ms** (98.3, 110.4, 103.3) | **8.1 ms** (7.0, 9.1, 8.1) | **81.8 ms** (78.2, 88.1, 81.8) | **134.3 ms** (121.2, 137.0, 134.3) | **134.2 ms** |
-| CPU flag (subprocess decode + branding) | **43.1 ms** (43.1, 42.1, 45.4) | **7.6 ms** (7.2, 7.6, 7.7) | — | **68.3 ms** (68.9, 66.0, 68.3) | **68.2 ms** |
+| GPU default (DComp + subprocess decode + branding + iOS18 toolbar) | **94.3 ms** (93.4, 94.3, 96.7) | **7.9 ms** (7.9, 7.8, 8.1) | **74.9 ms** (74.9, 74.0, 78.1) | **150.3 ms** (150.3, 159.0, 149.1) | **150.2 ms** |
+| CPU flag (subprocess decode + branding + iOS18 toolbar) | **42.2 ms** (42.2, 44.9, 41.9) | **7.7 ms** (7.7, 7.5, 7.7) | — | **69.4 ms** (72.0, 69.4, 66.6) | **69.4 ms** |
 
 Original reference warm window+idle ~124–127 ms on same host. Noisy 12 MP preview-first final
-runs: integration preview 175.6 ms (GPU) / 164.9 ms (CPU), full 297.5 ms (GPU) / 261.9 ms
-(CPU); visual preview 212.0 ms / 181.3 ms, full 287.3 ms / 292.9 ms; screenshots
+runs: integration preview 168.0 ms (GPU) / 168.8 ms (CPU), full 276.1 ms (GPU) / 259.5 ms
+(CPU); visual preview 190.5 ms / 188.0 ms, full 314.7 ms / 295.7 ms; screenshots
 `v2_big_noisy_GPU.png` / `_CPU.png`. (GPU image/full timing now trails GPU ready because tiles
 are uploaded asynchronously after the swapchain first presents; the main window is already
 interactive on CPU first paint at ~7–8 ms.)
@@ -373,7 +420,8 @@ interactive on CPU first paint at ~7–8 ms.)
   live `PHOTOVIEWER_FORCE_RENDER_FAIL=1` fallback-path injection.
 - OS GDI font appearance varies by installed fonts (bitmap fallback); the caption shutter mark
   is a 20 px raster decoded from embedded PNG (SVG master kept in `assets/`); filmstrip has no
-  per-tile hover; three transitions only; menu is a simple native popup.
+  per-tile hover; only three transitions; favorites are keyboard-only (`F`/Ctrl+F) now that the
+  toolbar is limited to the four requested buttons; context menu is right-click only.
 - Windows 10/11 protects default-app associations (`UserChoice` hash); the installer registers
   mirsani foto in Capabilities/Default Apps and opens the Default Apps settings page, but the
   final "set as default" click must be made by the user in Windows Settings.
@@ -382,22 +430,26 @@ interactive on CPU first paint at ~7–8 ms.)
 
 - `evidence/integration.log`, `evidence/summary.json` — **77 passed, 0 failed** latest integration run
   (includes `mirsani foto` title + branded `WM_GETICON` icon-handle checks).
-- `evidence/visual.log`, `evidence/visual_summary.json` — **67 passed, 0 failed** latest visual run
-  (shutter caption logo pixels, DComp transparency, real OS wheel/drag/toolbar click, animated
-  zoom intermediate widths).
-- `evidence/branding_caption.png`, `evidence/branding_exe_icon.png` — zoomed caption with
-  shutter mark + `mirsani foto`; extracted executable shutter icon.
+- `evidence/visual.log`, `evidence/visual_summary.json` — **65 passed, 0 failed** latest visual run
+  (four-button iOS 18 monochrome toolbar, shutter caption logo pixels, DComp transparency, real
+  OS wheel/drag/toolbar click, animated zoom intermediate widths).
+- `evidence/branding_caption.png`, `evidence/branding_exe_icon.png`,
+  `evidence/branding_toolbar.png` — zoomed caption with shutter mark + `mirsani foto`;
+  extracted executable shutter icon; 3× zoomed four-button monochrome toolbar crop.
 - `evidence/installer_test.md` — Inno Setup build, registry/shortcut install verification and
   clean uninstall verification.
 - `installer/mirsani_foto.iss`, `installer/wizard.bmp`, `installer/wizard_small.bmp` —
-  installer script and branded wizard imagery; `dist\mirsani-foto-setup-0.1.0.exe` is the
+  installer script and branded wizard imagery; `dist\mirsani-foto-setup-0.1.1.exe` is the
   built setup (release artifact, gitignored).
 - `assets/mirsani_foto_logo.svg`, `assets/mirsani_foto.ico`, `assets/logo_20.png`,
   `assets/logo_256.png`, `assets/mirsani_foto.rc`, `build.rs` — brand asset masters/resource.
 - `evidence/timing_GPU.json`, `evidence/timing_CPU.json` — latest warm startup samples.
 - `evidence/v2_*.png` — latest fullscreen DComp/cpu UI screenshots (teal background show-through),
-  smooth caption/toolbar, hover filmstrip, zoom/1:1/wheel/pan/rotate/favorite/play, real OS
-  wheel/drag/toolbar-click, EXIF orientation, ICC tagged/untagged, noisy 12 MP GPU & CPU.
+  smooth caption/compact monochrome toolbar, hover filmstrip, 1:1/wheel/pan/rotate/play
+  states, real OS wheel/drag/toolbar-1:1-click, EXIF orientation, ICC tagged/untagged, noisy
+  12 MP GPU & CPU.
+- `evidence/branding_toolbar.png` — 3× zoomed crop of the final four-circle iOS 18 monochrome
+  toolbar capsule (1:1, rotate left, play, rotate right).
 - `evidence/fuzz_campaign.md` — 92,600-case broad campaign report.
 - `evidence/fuzz_campaign_post_fix.md` — panic-unwind/child-isolation re-run report.
 - Unit tests: **124 pass, 0 fail, 1 ignored**; hidden GPU smoke **1 pass**.

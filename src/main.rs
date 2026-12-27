@@ -20,7 +20,7 @@ use std::time::Instant;
 use windows::core::{w, BOOL, PCWSTR, PWSTR};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, ClientToScreen, EndPaint, EnumDisplayMonitors, GetMonitorInfoW, MonitorFromPoint,
+    BeginPaint, EndPaint, EnumDisplayMonitors, GetMonitorInfoW, MonitorFromPoint,
     MonitorFromWindow, ScreenToClient, UpdateWindow, HDC, HMONITOR, MONITORINFO,
     MONITOR_DEFAULTTONEAREST, PAINTSTRUCT,
 };
@@ -457,7 +457,6 @@ impl AppState {
             self.bar_hover,
             self.bar_pressed,
             self.viewer.slideshow_playing(),
-            self.favorite,
             1.0,
         ) {
             overlays.push(layer);
@@ -1197,9 +1196,10 @@ impl AppState {
     }
 
     fn show_popup_menu(&mut self) {
-        let Some((bx, by, _, bh)) = ui::action_rect(self.width, self.height, Action::Menu) else {
-            return;
-        };
+        let mut pt = POINT::default();
+        unsafe {
+            let _ = GetCursorPos(&mut pt);
+        }
         let cmd = unsafe {
             let Ok(hmenu) = CreatePopupMenu() else {
                 return;
@@ -1213,8 +1213,6 @@ impl AppState {
             );
             let _ = AppendMenuW(hmenu, MENU_ITEM_FLAGS(MF_STRING_LOCAL), 3, w!("Cycle Transition"));
             let _ = AppendMenuW(hmenu, MENU_ITEM_FLAGS(MF_STRING_LOCAL), 4, w!("Exit"));
-            let mut pt = POINT { x: bx, y: by + bh as i32 };
-            let _ = ClientToScreen(self.hwnd, &mut pt);
             let _ = SetForegroundWindow(self.hwnd);
             let flags = TRACK_POPUP_MENU_FLAGS(TPM_RETURNCMD_LOCAL | TPM_RIGHTBUTTON_LOCAL);
             let cmd = TrackPopupMenu(hmenu, flags, pt.x, pt.y, Some(0), self.hwnd, None);
@@ -1238,16 +1236,6 @@ impl AppState {
         let mut full_redraw = false;
         let mut bar_redraw = false;
         match action {
-            Action::ZoomIn => {
-                self.viewer.zoom_in_animated(None);
-                self.ensure_zoom_timer();
-                full_redraw = true;
-            }
-            Action::ZoomOut => {
-                self.viewer.zoom_out_animated(None);
-                self.ensure_zoom_timer();
-                full_redraw = true;
-            }
             Action::OneToOne => {
                 self.viewer.set_actual_size_animated(None);
                 self.ensure_zoom_timer();
@@ -1264,14 +1252,6 @@ impl AppState {
             Action::RotateCw => {
                 self.viewer.rotate_cw();
                 full_redraw = true;
-            }
-            Action::Favorite => {
-                self.toggle_favorite();
-                bar_redraw = true;
-            }
-            Action::Menu => {
-                self.show_popup_menu();
-                bar_redraw = true;
             }
         }
         self.trace.mark(&format!("action_{:?}", action));
@@ -1574,6 +1554,10 @@ impl AppState {
                 }
                 LRESULT(0)
             }
+            WM_RBUTTONUP => {
+                self.show_popup_menu();
+                LRESULT(0)
+            }
             WM_LBUTTONDBLCLK => {
                 let (x, y) = lparam_xy(lparam);
                 self.dragging = false;
@@ -1676,10 +1660,8 @@ impl AppState {
                         }
                     }
                     b'F' => {
-                        if key_down(VK_CONTROL_LOCAL) || key_down(VK_MENU_LOCAL) {
-                            self.toggle_favorite();
-                            self.redraw_bar();
-                        }
+                        self.toggle_favorite();
+                        self.redraw_bar();
                     }
                     VK_SPACE => self.toggle_slideshow(),
                     VK_RETURN | VK_F11 => {

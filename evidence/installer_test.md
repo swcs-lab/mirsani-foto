@@ -1,4 +1,4 @@
-# Inno Setup installer test — mirsani foto 0.1.0
+# Inno Setup installer test — mirsani foto 0.1.1
 
 Date: 2026-12-27
 Script: `installer/mirsani_foto.iss` (Inno Setup 6, `ISCC.exe`)
@@ -9,16 +9,18 @@ cargo build --release
 & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' installer\mirsani_foto.iss
 ```
 
-Build result: `Successful compile` → `dist\mirsani-foto-setup-0.1.0.exe` (2,464,567 bytes).
+SHA-256: `b582b1ef55886c255ce306b2c6a78b433eee3599077458bceb17f0e72e26c2b5`
+
+Build result: `Successful compile` → `dist\mirsani-foto-setup-0.1.1.exe` (2,461,490 bytes).
 
 Setup metadata (`VersionInfo`): `ProductName: mirsani foto`, `FileDescription: mirsani foto setup`,
-`ProductVersion: 0.1.0`, `CompanyName: mirsani foto`; setup icon extracted as the 32×32
+`ProductVersion: 0.1.1`, `CompanyName: mirsani foto`; setup icon extracted as the 32×32
 six-blade shutter mark from `assets/mirsani_foto.ico`.
 
 ## Install test (silent, isolated directory)
 
 ```powershell
-mirsani-foto-setup-0.1.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="D:\tmp\opencode\mirsani_install_test" /TASKS="" /LOG="D:\tmp\opencode\mirsani_install.log"
+mirsani-foto-setup-0.1.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="D:\tmp\opencode\mirsani_install_test" /TASKS="" /LOG="D:\tmp\opencode\mirsani_install_011.log"
 ```
 
 Result: exit code `0`.

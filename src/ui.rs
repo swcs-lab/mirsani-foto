@@ -23,42 +23,32 @@ use windows::Win32::Graphics::Gdi::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
-    ZoomIn,
-    ZoomOut,
     OneToOne,
-    Slideshow,
     RotateCcw,
+    Slideshow,
     RotateCw,
-    Favorite,
-    Menu,
 }
 
-/// Logical left-to-right order: left cluster, center play, right cluster.
-pub const ACTION_BAR_ORDER: [Action; 8] = [
-    Action::ZoomIn,
-    Action::ZoomOut,
+/// Logical left-to-right order: 1:1, rotate left, play, rotate right.
+pub const ACTION_BAR_ORDER: [Action; 4] = [
     Action::OneToOne,
-    Action::Slideshow,
     Action::RotateCcw,
+    Action::Slideshow,
     Action::RotateCw,
-    Action::Favorite,
-    Action::Menu,
 ];
 
-pub const TOOLBAR_WIDTH: u32 = 556;
-pub const TOOLBAR_HEIGHT: u32 = 54;
+/// iOS 18 monochrome-style toolbar: four circular translucent buttons in a
+/// compact dark glass capsule.
+pub const TOOLBAR_WIDTH: u32 = 228;
+pub const TOOLBAR_HEIGHT: u32 = 58;
 pub const TOOLBAR_BOTTOM_MARGIN: u32 = 12;
 
-const TOOLBAR_RADIUS: f32 = 16.0;
-const TOOLBAR_SIDE_PADDING: i32 = 4;
-const PILL_WIDTH: i32 = 36;
-const PILL_HEIGHT: i32 = 32;
-const PILL_GAP: i32 = 4;
-const PILL_RADIUS: f32 = 9.0;
-const RIGHT_GROUP_COUNT: usize = 4;
-const PLAY_SIZE: i32 = 40;
-const WING_WIDTH: i32 = 116;
-const WING_HEIGHT: i32 = 36;
+const TOOLBAR_RADIUS: f32 = TOOLBAR_HEIGHT as f32 / 2.0;
+const TOOLBAR_SIDE_PADDING: i32 = 8;
+const BUTTON_SIZE: i32 = 44;
+const BUTTON_GAP: i32 = 12;
+const LABEL_WIDTH: i32 = 36;
+const LABEL_HEIGHT: i32 = 32;
 
 const FILMSTRIP_GAP: u32 = 6;
 const FILMSTRIP_HEIGHT: u32 = 46;
@@ -146,38 +136,19 @@ pub fn image_safe_rect(client_w: u32, client_h: u32) -> (f32, f32, f32, f32) {
     (side, top, width, height)
 }
 
-fn left_pill_rect(slot: usize) -> (i32, i32, i32, i32) {
-    let x = TOOLBAR_SIDE_PADDING + slot as i32 * (PILL_WIDTH + PILL_GAP);
-    let y = (TOOLBAR_HEIGHT as i32 - PILL_HEIGHT) / 2;
-    (x, y, PILL_WIDTH, PILL_HEIGHT)
-}
-
-fn right_pill_rect(slot: usize) -> (i32, i32, i32, i32) {
-    let cluster_w =
-        RIGHT_GROUP_COUNT as i32 * PILL_WIDTH + (RIGHT_GROUP_COUNT as i32 - 1) * PILL_GAP;
-    let start = TOOLBAR_WIDTH as i32 - TOOLBAR_SIDE_PADDING - cluster_w;
-    let x = start + slot as i32 * (PILL_WIDTH + PILL_GAP);
-    let y = (TOOLBAR_HEIGHT as i32 - PILL_HEIGHT) / 2;
-    (x, y, PILL_WIDTH, PILL_HEIGHT)
-}
-
-fn play_rect() -> (i32, i32, i32, i32) {
-    let x = TOOLBAR_WIDTH as i32 / 2 - PLAY_SIZE / 2;
-    let y = TOOLBAR_HEIGHT as i32 / 2 - PLAY_SIZE / 2;
-    (x, y, PLAY_SIZE, PLAY_SIZE)
+fn circle_button_rect(slot: usize) -> (i32, i32, i32, i32) {
+    let x = TOOLBAR_SIDE_PADDING + slot as i32 * (BUTTON_SIZE + BUTTON_GAP);
+    let y = (TOOLBAR_HEIGHT as i32 - BUTTON_SIZE) / 2;
+    (x, y, BUTTON_SIZE, BUTTON_SIZE)
 }
 
 /// Button rectangle relative to the toolbar's top-left corner.
 fn button_local_rect(action: Action) -> (i32, i32, i32, i32) {
     match action {
-        Action::ZoomIn => left_pill_rect(0),
-        Action::ZoomOut => left_pill_rect(1),
-        Action::OneToOne => left_pill_rect(2),
-        Action::Slideshow => play_rect(),
-        Action::RotateCcw => right_pill_rect(0),
-        Action::RotateCw => right_pill_rect(1),
-        Action::Favorite => right_pill_rect(2),
-        Action::Menu => right_pill_rect(3),
+        Action::OneToOne => circle_button_rect(0),
+        Action::RotateCcw => circle_button_rect(1),
+        Action::Slideshow => circle_button_rect(2),
+        Action::RotateCw => circle_button_rect(3),
     }
 }
 
@@ -281,7 +252,6 @@ pub fn render_action_bar(
     hover: Option<Action>,
     pressed: Option<Action>,
     slideshow_playing: bool,
-    favorite: bool,
     opacity: f32,
 ) -> Option<OverlayLayer> {
     if !(opacity > 0.0) {
@@ -292,7 +262,7 @@ pub fn render_action_bar(
     let bh = TOOLBAR_HEIGHT;
     let mut data = vec![0u8; (bw as usize) * (bh as usize) * 4];
 
-    // Translucent dark rounded toolbar with subtle vertical gradient/border.
+    // Translucent neutral glass capsule (iOS 18 monochrome control style).
     fill_rounded_rect_gradient(
         &mut data,
         bw,
@@ -302,8 +272,8 @@ pub fn render_action_bar(
         bw as f32,
         bh as f32,
         TOOLBAR_RADIUS,
-        premul([40, 43, 49], 196),
-        premul([20, 22, 26], 214),
+        premul([34, 34, 34], 196),
+        premul([18, 18, 18], 214),
     );
     fill_rounded_rect_outline(
         &mut data,
@@ -318,48 +288,13 @@ pub fn render_action_bar(
         premul([255, 255, 255], 40),
     );
 
-    // Lighter gray wing backing behind the raised center button.
-    let wing_x = (bw as i32 - WING_WIDTH) / 2;
-    let wing_y = (bh as i32 - WING_HEIGHT) / 2;
-    fill_rounded_rect_gradient(
-        &mut data,
-        bw,
-        bh,
-        wing_x as f32,
-        wing_y as f32,
-        WING_WIDTH as f32,
-        WING_HEIGHT as f32,
-        WING_HEIGHT as f32 / 2.0,
-        premul([228, 231, 237], 96),
-        premul([166, 170, 178], 76),
-    );
-    fill_rounded_rect_outline(
-        &mut data,
-        bw,
-        bh,
-        wing_x as f32 + 0.5,
-        wing_y as f32 + 0.5,
-        WING_WIDTH as f32 - 1.0,
-        WING_HEIGHT as f32 - 1.0,
-        WING_HEIGHT as f32 / 2.0 - 0.5,
-        1.0,
-        premul([255, 255, 255], 54),
-    );
-
-    // Left and right pill clusters.
-    for action in [
-        Action::ZoomIn,
-        Action::ZoomOut,
-        Action::OneToOne,
-        Action::RotateCcw,
-        Action::RotateCw,
-        Action::Favorite,
-        Action::Menu,
-    ] {
+    // Four equal circular monochrome buttons: 1:1, rotate left, play, rotate right.
+    for action in ACTION_BAR_ORDER {
         let (lx, ly, lw, lh) = button_local_rect(action);
         let hovered = hover == Some(action);
         let is_pressed = pressed == Some(action);
-        let style = pill_style(action, hovered, is_pressed, favorite);
+        let style = monochrome_button_style(action, hovered, is_pressed, slideshow_playing);
+        let radius = lw as f32 / 2.0;
         fill_rounded_rect_gradient(
             &mut data,
             bw,
@@ -368,7 +303,7 @@ pub fn render_action_bar(
             ly as f32,
             lw as f32,
             lh as f32,
-            PILL_RADIUS,
+            radius,
             style.top,
             style.bottom,
         );
@@ -380,8 +315,8 @@ pub fn render_action_bar(
             ly as f32 + 0.5,
             lw as f32 - 1.0,
             lh as f32 - 1.0,
-            PILL_RADIUS - 0.5,
-            1.0,
+            radius - 0.5,
+            1.2,
             style.border,
         );
         draw_icon(
@@ -391,52 +326,10 @@ pub fn render_action_bar(
             lx as f32,
             ly as f32,
             action,
-            false,
-            favorite,
+            slideshow_playing,
             style.icon,
         );
     }
-
-    // Raised center circular play/pause button.
-    let (px, py, pw, ph) = play_rect();
-    let play_hovered = hover == Some(Action::Slideshow);
-    let play_pressed = pressed == Some(Action::Slideshow);
-    let style = play_style(play_hovered, play_pressed, slideshow_playing);
-    fill_rounded_rect_gradient(
-        &mut data,
-        bw,
-        bh,
-        px as f32,
-        py as f32,
-        pw as f32,
-        ph as f32,
-        pw as f32 / 2.0,
-        style.top,
-        style.bottom,
-    );
-    fill_rounded_rect_outline(
-        &mut data,
-        bw,
-        bh,
-        px as f32 + 1.0,
-        py as f32 + 1.0,
-        pw as f32 - 2.0,
-        ph as f32 - 2.0,
-        pw as f32 / 2.0 - 1.0,
-        1.5,
-        style.border,
-    );
-    draw_icon(
-        &mut data,
-        bw,
-        bh,
-        px as f32,
-        py as f32,
-        Action::Slideshow,
-        slideshow_playing,
-        false,
-        style.icon,
-    );
 
     apply_opacity(&mut data, opacity);
     Some(OverlayLayer::new(placement.x, placement.y, bw, bh, data))
@@ -509,8 +402,8 @@ pub fn render_filmstrip(
         bw as f32,
         bh as f32,
         FILMSTRIP_RADIUS,
-        premul([30, 32, 37], 205),
-        premul([16, 17, 20], 216),
+        premul([30, 30, 30], 205),
+        premul([16, 16, 16], 216),
     );
     fill_rounded_rect_outline(
         &mut data,
@@ -531,9 +424,9 @@ pub fn render_filmstrip(
 
         // Placeholder / backing tile.
         let (top, bottom) = if item.selected {
-            (premul([90, 96, 108], 242), premul([64, 70, 80], 244))
+            (premul([88, 88, 88], 242), premul([62, 62, 62], 244))
         } else {
-            (premul([56, 59, 66], 234), premul([40, 43, 49], 238))
+            (premul([56, 56, 56], 234), premul([40, 40, 40], 238))
         };
         fill_rounded_rect_gradient(
             &mut data,
@@ -558,7 +451,7 @@ pub fn render_filmstrip(
             }
         }
 
-        // Tile border: bright/accent for the selected tile, subtle otherwise.
+        // Tile border: bright for the selected tile, subtle otherwise.
         if item.selected {
             fill_rounded_rect_outline(
                 &mut data,
@@ -570,7 +463,7 @@ pub fn render_filmstrip(
                 TILE_HEIGHT as f32 - 2.0,
                 (TILE_RADIUS - 1.0).max(0.0),
                 2.0,
-                premul([250, 252, 255], 245),
+                premul([250, 250, 250], 245),
             );
         } else {
             fill_rounded_rect_outline(
@@ -609,105 +502,58 @@ fn premul(rgb: [u8; 3], alpha: u8) -> [u8; 4] {
     [scale(rgb[2]), scale(rgb[1]), scale(rgb[0]), alpha]
 }
 
-fn pill_style(
+/// iOS 18 monochrome button treatment: neutral dark translucent circles with
+/// white glyphs; an active (playing) control inverts to a light circle with a
+/// dark pause glyph. No accent hue is used anywhere.
+fn monochrome_button_style(
     action: Action,
     hovered: bool,
     pressed: bool,
-    favorite: bool,
+    slideshow_playing: bool,
 ) -> ButtonStyle {
-    if action == Action::Favorite && favorite {
+    if action == Action::Slideshow && slideshow_playing {
         if pressed {
             ButtonStyle {
-                top: premul([34, 30, 22], 232),
-                bottom: premul([22, 19, 14], 234),
-                border: premul([255, 214, 120], 60),
-                icon: premul([255, 206, 72], 165),
+                top: premul([206, 206, 206], 238),
+                bottom: premul([180, 180, 180], 242),
+                border: premul([255, 255, 255], 130),
+                icon: premul([42, 42, 42], 215),
             }
         } else if hovered {
             ButtonStyle {
-                top: premul([142, 112, 56], 236),
-                bottom: premul([92, 70, 32], 238),
-                border: premul([255, 226, 150], 160),
-                icon: premul([255, 220, 110], 255),
+                top: premul([255, 255, 255], 250),
+                bottom: premul([236, 236, 236], 250),
+                border: premul([255, 255, 255], 230),
+                icon: premul([20, 20, 20], 245),
             }
         } else {
             ButtonStyle {
-                top: premul([112, 88, 42], 234),
-                bottom: premul([70, 54, 24], 236),
-                border: premul([255, 214, 120], 120),
-                icon: premul([255, 206, 72], 255),
+                top: premul([246, 246, 246], 244),
+                bottom: premul([222, 222, 222], 246),
+                border: premul([255, 255, 255], 205),
+                icon: premul([24, 24, 24], 245),
             }
         }
     } else if pressed {
         ButtonStyle {
-            top: premul([24, 26, 30], 232),
-            bottom: premul([16, 18, 21], 234),
-            border: premul([255, 255, 255], 26),
-            icon: premul([220, 224, 232], 170),
+            top: premul([28, 28, 28], 230),
+            bottom: premul([18, 18, 18], 232),
+            border: premul([255, 255, 255], 28),
+            icon: premul([208, 208, 208], 175),
         }
     } else if hovered {
         ButtonStyle {
-            top: premul([96, 101, 112], 230),
-            bottom: premul([66, 70, 79], 232),
-            border: premul([255, 255, 255], 86),
+            top: premul([92, 92, 92], 222),
+            bottom: premul([66, 66, 66], 228),
+            border: premul([255, 255, 255], 88),
             icon: premul([255, 255, 255], 255),
         }
     } else {
         ButtonStyle {
-            top: premul([66, 69, 77], 216),
-            bottom: premul([42, 45, 51], 222),
-            border: premul([255, 255, 255], 46),
-            icon: premul([246, 248, 252], 240),
-        }
-    }
-}
-
-fn play_style(hovered: bool, pressed: bool, playing: bool) -> ButtonStyle {
-    if pressed {
-        if playing {
-            ButtonStyle {
-                top: premul([34, 74, 138], 242),
-                bottom: premul([22, 50, 98], 244),
-                border: premul([255, 255, 255], 50),
-                icon: premul([235, 242, 255], 190),
-            }
-        } else {
-            ButtonStyle {
-                top: premul([72, 75, 82], 240),
-                bottom: premul([50, 53, 58], 242),
-                border: premul([255, 255, 255], 30),
-                icon: premul([225, 228, 234], 185),
-            }
-        }
-    } else if playing {
-        if hovered {
-            ButtonStyle {
-                top: premul([132, 194, 255], 250),
-                bottom: premul([78, 150, 246], 250),
-                border: premul([210, 234, 255], 170),
-                icon: premul([255, 255, 255], 255),
-            }
-        } else {
-            ButtonStyle {
-                top: premul([96, 170, 255], 250),
-                bottom: premul([48, 124, 232], 248),
-                border: premul([190, 225, 255], 140),
-                icon: premul([255, 255, 255], 255),
-            }
-        }
-    } else if hovered {
-        ButtonStyle {
-            top: premul([196, 200, 208], 246),
-            bottom: premul([140, 145, 154], 246),
-            border: premul([255, 255, 255], 150),
-            icon: premul([255, 255, 255], 255),
-        }
-    } else {
-        ButtonStyle {
-            top: premul([162, 166, 174], 244),
-            bottom: premul([108, 112, 120], 244),
-            border: premul([255, 255, 255], 110),
-            icon: premul([255, 255, 255], 255),
+            top: premul([60, 60, 60], 208),
+            bottom: premul([38, 38, 38], 218),
+            border: premul([255, 255, 255], 48),
+            icon: premul([248, 248, 248], 245),
         }
     }
 }
@@ -948,73 +794,6 @@ fn fill_triangle(
                     color,
                     hits as f32 / 4.0,
                 );
-            }
-        }
-    }
-}
-
-fn point_in_polygon(px: f32, py: f32, pts: &[(f32, f32)]) -> bool {
-    let mut inside = false;
-    let mut j = pts.len().saturating_sub(1);
-    for i in 0..pts.len() {
-        let (xi, yi) = pts[i];
-        let (xj, yj) = pts[j];
-        if ((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi) {
-            inside = !inside;
-        }
-        j = i;
-    }
-    inside
-}
-
-/// Fill `outer` polygon minus optional `inner` hole with 3x3 sub-pixel coverage.
-fn fill_polygon_difference(
-    buf: &mut [u8],
-    bw: u32,
-    bh: u32,
-    outer: &[(f32, f32)],
-    inner: Option<&[(f32, f32)]>,
-    color: [u8; 4],
-) {
-    if outer.is_empty() {
-        return;
-    }
-    let mut min_x = f32::MAX;
-    let mut min_y = f32::MAX;
-    let mut max_x = f32::MIN;
-    let mut max_y = f32::MIN;
-    for &(x, y) in outer {
-        min_x = min_x.min(x);
-        min_y = min_y.min(y);
-        max_x = max_x.max(x);
-        max_y = max_y.max(y);
-    }
-    let ix0 = min_x.floor() as i32;
-    let iy0 = min_y.floor() as i32;
-    let ix1 = max_x.ceil() as i32;
-    let iy1 = max_y.ceil() as i32;
-    const SUB: [f32; 3] = [1.0 / 6.0, 0.5, 5.0 / 6.0];
-    for py in iy0..iy1 {
-        for px in ix0..ix1 {
-            let mut outer_hits = 0u32;
-            let mut inner_hits = 0u32;
-            for &oy in &SUB {
-                for &ox in &SUB {
-                    let sx = px as f32 + ox;
-                    let sy = py as f32 + oy;
-                    if point_in_polygon(sx, sy, outer) {
-                        outer_hits += 1;
-                    }
-                    if let Some(hole) = inner {
-                        if point_in_polygon(sx, sy, hole) {
-                            inner_hits += 1;
-                        }
-                    }
-                }
-            }
-            let cov = outer_hits.saturating_sub(inner_hits) as f32 / 9.0;
-            if cov > 0.0 {
-                blend_pixel(buf, bw as usize, bh as usize, px, py, color, cov);
             }
         }
     }
@@ -1703,7 +1482,7 @@ fn build_bitmap_caption() -> CaptionTexture {
     }
 }
 
-/// Cached coverage mask for the small "1:1" label, in pill-local coordinates
+/// Cached coverage mask for the small "1:1" label, in label-local coordinates
 /// (36x32), tinted with the current icon color when drawn.
 struct LabelMask {
     width: u32,
@@ -1718,8 +1497,8 @@ fn smooth_label_mask() -> Option<&'static LabelMask> {
 
 fn build_label_mask() -> Option<LabelMask> {
     let mask = gdi_text_mask("1:1", ONETOONE_SMOOTH_PX as i32)?;
-    let w = PILL_WIDTH;
-    let h = PILL_HEIGHT;
+    let w = LABEL_WIDTH;
+    let h = LABEL_HEIGHT;
     let ink_w = mask.width;
     let ink_h = mask.height;
     if ink_w <= 0 || ink_h <= 0 || ink_w > w || ink_h > h {
@@ -1800,11 +1579,9 @@ fn draw_one_to_one_bitmap(
 }
 
 // ---------------------------------------------------------------------------
-// Icons (own geometry; pill icons live in a 36x32 box, the center play button
-// icon lives in a 40x40 box)
+// Icons (own geometry; button icons live in a 44x44 circle box)
 // ---------------------------------------------------------------------------
 
-#[allow(clippy::too_many_arguments)]
 fn draw_icon(
     buf: &mut [u8],
     bw: u32,
@@ -1813,26 +1590,18 @@ fn draw_icon(
     oy: f32,
     action: Action,
     slideshow_playing: bool,
-    favorite: bool,
     color: [u8; 4],
 ) {
     match action {
-        Action::ZoomIn => {
-            // Plus: horizontal and vertical bars.
-            fill_rect(buf, bw, bh, ox + 10.0, oy + 14.9, ox + 26.0, oy + 17.1, color);
-            fill_rect(buf, bw, bh, ox + 16.9, oy + 8.0, ox + 19.1, oy + 24.0, color);
-        }
-        Action::ZoomOut => {
-            // Minus: horizontal bar.
-            fill_rect(buf, bw, bh, ox + 10.0, oy + 14.9, ox + 26.0, oy + 17.1, color);
-        }
         Action::OneToOne => {
-            // "1:1" label centered in the pill: smooth OS-font mask when
+            // "1:1" label centered in the 44px circle: smooth OS-font mask when
             // available, otherwise the built-in bitmap label.
+            let off_x = ((BUTTON_SIZE - LABEL_WIDTH) / 2) as f32;
+            let off_y = ((BUTTON_SIZE - LABEL_HEIGHT) / 2) as f32;
             if let Some(label) = smooth_label_mask() {
-                draw_label_mask_tinted(buf, bw, bh, ox, oy, label, color);
+                draw_label_mask_tinted(buf, bw, bh, ox + off_x, oy + off_y, label, color);
             } else {
-                draw_one_to_one_bitmap(buf, bw, bh, ox, oy, color);
+                draw_one_to_one_bitmap(buf, bw, bh, ox + off_x, oy + off_y, color);
             }
         }
         Action::RotateCcw => {
@@ -1841,44 +1610,20 @@ fn draw_icon(
         Action::RotateCw => {
             draw_rotate_icon(buf, bw, bh, ox, oy, true, color);
         }
-        Action::Favorite => {
-            let cx = ox + 18.0;
-            let cy = oy + 16.0;
-            let outer = star_points(cx, cy, 10.0, 4.2);
-            if favorite {
-                fill_polygon_difference(buf, bw, bh, &outer, None, color);
-            } else {
-                let hole = star_points(cx, cy, 5.6, 2.35);
-                fill_polygon_difference(buf, bw, bh, &outer, Some(&hole), color);
-            }
-        }
-        Action::Menu => {
-            // Down-pointing caret triangle.
-            fill_triangle(
-                buf,
-                bw,
-                bh,
-                (ox + 11.0, oy + 12.5),
-                (ox + 25.0, oy + 12.5),
-                (ox + 18.0, oy + 20.5),
-                color,
-            );
-        }
         Action::Slideshow => {
-            // Center box is 40x40 with the icon centered at (20, 20).
             if slideshow_playing {
-                // Pause bars.
-                fill_rect(buf, bw, bh, ox + 13.5, oy + 11.5, ox + 17.2, oy + 28.5, color);
-                fill_rect(buf, bw, bh, ox + 22.8, oy + 11.5, ox + 26.5, oy + 28.5, color);
+                // Pause bars centered in the 44x44 circle.
+                fill_rect(buf, bw, bh, ox + 15.0, oy + 13.5, ox + 19.4, oy + 30.5, color);
+                fill_rect(buf, bw, bh, ox + 24.6, oy + 13.5, ox + 29.0, oy + 30.5, color);
             } else {
-                // Play triangle.
+                // Play triangle with slight optical centering.
                 fill_triangle(
                     buf,
                     bw,
                     bh,
-                    (ox + 15.0, oy + 11.5),
-                    (ox + 15.0, oy + 28.5),
-                    (ox + 29.0, oy + 20.0),
+                    (ox + 17.0, oy + 13.0),
+                    (ox + 17.0, oy + 31.0),
+                    (ox + 32.0, oy + 22.0),
                     color,
                 );
             }
@@ -1886,8 +1631,8 @@ fn draw_icon(
     }
 }
 
-/// Circular rotation arrow inside a 36x32 pill: an open arc with a gap on the
-/// right and an arrowhead showing the direction of rotation.
+/// Circular rotation arrow inside a 44x44 circle: an open arc with a gap on
+/// the right and an arrowhead showing the direction of rotation.
 fn draw_rotate_icon(
     buf: &mut [u8],
     bw: u32,
@@ -1897,10 +1642,10 @@ fn draw_rotate_icon(
     clockwise: bool,
     color: [u8; 4],
 ) {
-    let cx = ox + 18.0;
-    let cy = oy + 16.0;
-    let radius = 6.8;
-    let thickness = 2.4;
+    let cx = ox + 22.0;
+    let cy = oy + 22.0;
+    let radius = 8.2;
+    let thickness = 2.5;
     fill_arc(buf, bw, bh, cx, cy, radius, thickness, 40.0, 320.0, color);
 
     let (angle_deg, increasing) = if clockwise {
@@ -1923,23 +1668,11 @@ fn draw_rotate_icon(
         buf,
         bw,
         bh,
-        (px + tx * 4.4, py + ty * 4.4),
-        (px + nx * 3.4, py + ny * 3.4),
-        (px - nx * 3.4, py - ny * 3.4),
+        (px + tx * 5.0, py + ty * 5.0),
+        (px + nx * 3.7, py + ny * 3.7),
+        (px - nx * 3.7, py - ny * 3.7),
         color,
     );
-}
-
-/// Ten alternating outer/inner vertices of a five-pointed star, top point up.
-fn star_points(cx: f32, cy: f32, outer: f32, inner: f32) -> Vec<(f32, f32)> {
-    let mut pts = Vec::with_capacity(10);
-    for k in 0..10 {
-        let angle =
-            -std::f32::consts::FRAC_PI_2 + k as f32 * std::f32::consts::PI / 5.0;
-        let r = if k % 2 == 0 { outer } else { inner };
-        pts.push((cx + r * angle.cos(), cy + r * angle.sin()));
-    }
-    pts
 }
 
 // ---------------------------------------------------------------------------
@@ -2046,13 +1779,9 @@ mod tests {
         (x + w as i32 / 2, y + h as i32 / 2)
     }
 
-    /// Local probe pixel inside a button plate/circle but outside its icon.
-    fn probe_local(action: Action) -> (u32, u32) {
-        if action == Action::Slideshow {
-            (4, 20)
-        } else {
-            (3, 16)
-        }
+    /// Local probe pixel inside a 44x44 circular button but outside its icon.
+    fn probe_local(_action: Action) -> (u32, u32) {
+        (5, 22)
     }
 
     fn probe_pixel(layer: &OverlayLayer, action: Action) -> [u8; 4] {
@@ -2084,14 +1813,10 @@ mod tests {
         assert_eq!(
             ACTION_BAR_ORDER,
             [
-                Action::ZoomIn,
-                Action::ZoomOut,
                 Action::OneToOne,
-                Action::Slideshow,
                 Action::RotateCcw,
+                Action::Slideshow,
                 Action::RotateCw,
-                Action::Favorite,
-                Action::Menu,
             ]
         );
 
@@ -2101,6 +1826,7 @@ mod tests {
 
         for action in ACTION_BAR_ORDER {
             let (rx, ry, rw, rh) = action_rect(cw, ch, action).unwrap();
+            assert_eq!((rw, rh), (44, 44));
             let cx = rx + rw as i32 / 2;
             let cy = ry + rh as i32 / 2;
             assert_eq!(hit_test(cw, ch, cx, cy), Some(action));
@@ -2134,21 +1860,20 @@ mod tests {
             }
         }
 
-        // The original viewer's Edit / Upload slots and the decorative wing
-        // are intentionally not hit-testable.
+        // Only the four requested buttons exist: inter-button gaps, capsule
+        // padding and the area outside the toolbar are not hit-testable.
         let mid_y = py + TOOLBAR_HEIGHT as i32 / 2;
-        // Left-center gap where an extra button would sit.
-        assert_eq!(hit_test(cw, ch, px + 170, mid_y), None);
-        // Decorative wing on both sides of the circular play button.
-        assert_eq!(hit_test(cw, ch, px + 238, mid_y), None);
-        assert_eq!(hit_test(cw, ch, px + 318, mid_y), None);
-        // Right-center gap (old Upload slot).
-        assert_eq!(hit_test(cw, ch, px + 365, mid_y), None);
-        // Toolbar padding / rounded ends / outside.
-        assert_eq!(hit_test(cw, ch, px + 2, mid_y), None);
-        assert_eq!(hit_test(cw, ch, px + TOOLBAR_WIDTH as i32 - 2, mid_y), None);
-        assert_eq!(hit_test(cw, ch, px + 40, py + 2), None);
-        assert_eq!(hit_test(cw, ch, px + 40, py + TOOLBAR_HEIGHT as i32 - 1), None);
+        for local_x in [8 + 44 + 6, 8 + 2 * 44 + 12 + 6, 8 + 3 * 44 + 24 + 6] {
+            assert_eq!(
+                hit_test(cw, ch, px + local_x, mid_y),
+                None,
+                "gap at local x={local_x} should not hit a button"
+            );
+        }
+        assert_eq!(hit_test(cw, ch, px + 3, mid_y), None);
+        assert_eq!(hit_test(cw, ch, px + TOOLBAR_WIDTH as i32 - 3, mid_y), None);
+        assert_eq!(hit_test(cw, ch, px + 30, py + 3), None);
+        assert_eq!(hit_test(cw, ch, px + 30, py + TOOLBAR_HEIGHT as i32 - 3), None);
         assert_eq!(hit_test(cw, ch, 0, 0), None);
         assert_eq!(hit_test(cw, ch, -1, -1), None);
     }
@@ -2157,72 +1882,50 @@ mod tests {
     fn toolbar_layout_is_centered_bottom_and_ordered() {
         let (cw, ch) = (1280u32, 800u32);
         let placement = toolbar_placement(cw, ch).unwrap();
-        assert_eq!(placement.x, (1280 - 556) / 2);
-        assert_eq!(placement.y, 800 - 54 - 12);
+        assert_eq!(placement.x, (1280 - TOOLBAR_WIDTH as i32) / 2);
+        assert_eq!(placement.y, 800 - TOOLBAR_HEIGHT as i32 - TOOLBAR_BOTTOM_MARGIN as i32);
         assert_eq!(placement.x * 2 + TOOLBAR_WIDTH as i32, cw as i32);
         assert_eq!(
             placement.y + TOOLBAR_HEIGHT as i32 + TOOLBAR_BOTTOM_MARGIN as i32,
             ch as i32
         );
 
-        // Center play button is centered on the toolbar.
-        let (sx, sy, sw, sh) = action_rect(cw, ch, Action::Slideshow).unwrap();
-        assert_eq!(sx + sw as i32 / 2, placement.x + TOOLBAR_WIDTH as i32 / 2);
-        assert_eq!(sy + sh as i32 / 2, placement.y + TOOLBAR_HEIGHT as i32 / 2);
-        assert_eq!(sw, 40);
-        assert_eq!(sh, 40);
+        // Four equal 44x44 circles in exact left-to-right order with 12px gaps.
+        let mut prev_right = placement.x + TOOLBAR_SIDE_PADDING - BUTTON_GAP;
+        for action in ACTION_BAR_ORDER {
+            let (ax, ay, aw, ah) = action_rect(cw, ch, action).unwrap();
+            assert_eq!((aw, ah), (44, 44));
+            assert_eq!(ax, prev_right + BUTTON_GAP);
+            assert_eq!(ay, placement.y + (TOOLBAR_HEIGHT as i32 - BUTTON_SIZE) / 2);
+            prev_right = ax + aw as i32;
+        }
+        assert_eq!(prev_right, placement.x + TOOLBAR_WIDTH as i32 - TOOLBAR_SIDE_PADDING);
 
-        // Left cluster ordering and right cluster ordering relative to play.
-        let left = [Action::ZoomIn, Action::ZoomOut, Action::OneToOne];
-        let right = [
-            Action::RotateCcw,
-            Action::RotateCw,
-            Action::Favorite,
-            Action::Menu,
-        ];
-        for pair in left.windows(2) {
-            let a = action_rect(cw, ch, pair[0]).unwrap();
-            let b = action_rect(cw, ch, pair[1]).unwrap();
-            assert!(a.0 + (a.2 as i32) < b.0);
-            assert!(
-                a.0 + (a.2 as i32) <= sx,
-                "left cluster must stay left of play"
-            );
-        }
-        for pair in right.windows(2) {
-            let a = action_rect(cw, ch, pair[0]).unwrap();
-            let b = action_rect(cw, ch, pair[1]).unwrap();
-            assert!(a.0 + (a.2 as i32) < b.0);
-            assert!(
-                a.0 >= sx + sw as i32,
-                "right cluster must stay right of play"
-            );
-        }
-        // Last right-cluster button ends inside the toolbar's right edge.
-        let last = action_rect(cw, ch, Action::Menu).unwrap();
-        assert!(last.0 + last.2 as i32 <= placement.x + TOOLBAR_WIDTH as i32);
-        // Center play button is taller and vertically centered compared to pills.
-        let pill = action_rect(cw, ch, Action::ZoomIn).unwrap();
-        assert_eq!(pill.3, 32);
-        assert_eq!(sy, placement.y + 7);
-        assert!(sy < pill.1 && sy + sh as i32 > pill.1 + pill.3 as i32);
+        // The play button is not specially promoted in size; all are peers.
+        let (sx, sy, sw, sh) = action_rect(cw, ch, Action::Slideshow).unwrap();
+        assert_eq!((sw as i32, sh as i32), (BUTTON_SIZE, BUTTON_SIZE));
+        assert_eq!(sy + sh as i32 / 2, placement.y + TOOLBAR_HEIGHT as i32 / 2);
+        let first = action_rect(cw, ch, Action::OneToOne).unwrap();
+        let last = action_rect(cw, ch, Action::RotateCw).unwrap();
+        assert!(first.0 < sx && sx < last.0);
     }
 
     #[test]
     fn toolbar_requires_minimum_window_size() {
-        // Minimum: full toolbar width and toolbar height + bottom margin.
-        assert!(render_action_bar(556, 66, None, None, false, false, 1.0).is_some());
-        let layer = render_action_bar(556, 66, None, None, false, false, 1.0).unwrap();
+        // Minimum: full capsule width and toolbar height + bottom margin.
+        assert!(render_action_bar(228, 70, None, None, false, 1.0).is_some());
+        let layer = render_action_bar(228, 70, None, None, false, 1.0).unwrap();
+        assert_eq!((layer.width, layer.height), (TOOLBAR_WIDTH, TOOLBAR_HEIGHT));
         assert_eq!((layer.x, layer.y), (0, 0));
         for action in ACTION_BAR_ORDER {
-            assert!(action_rect(556, 66, action).is_some());
-            let (cx, cy) = center_of(action, 556, 66);
-            assert_eq!(hit_test(556, 66, cx, cy), Some(action));
+            assert!(action_rect(228, 70, action).is_some());
+            let (cx, cy) = center_of(action, 228, 70);
+            assert_eq!(hit_test(228, 70, cx, cy), Some(action));
         }
 
         // One pixel short in either dimension hides the toolbar entirely.
-        for (cw, ch) in [(555u32, 66u32), (556, 65), (0, 0), (400, 400), (556, 0)] {
-            assert!(render_action_bar(cw, ch, None, None, false, false, 1.0).is_none());
+        for (cw, ch) in [(227u32, 70u32), (228, 69), (0, 0), (200, 200), (228, 0)] {
+            assert!(render_action_bar(cw, ch, None, None, false, 1.0).is_none());
             assert!(filmstrip_hover_rect(cw, ch).is_none());
             for action in ACTION_BAR_ORDER {
                 assert!(action_rect(cw, ch, action).is_none());
@@ -2255,7 +1958,7 @@ mod tests {
 
             // Caption sits above the filmstrip slot, which sits above toolbar.
             let caption = render_caption(cw, ch, 1.0).unwrap();
-            let toolbar = render_action_bar(cw, ch, None, None, false, false, 1.0).unwrap();
+            let toolbar = render_action_bar(cw, ch, None, None, false, 1.0).unwrap();
             let thumb = solid_thumb(255, 0, 0);
             let filmstrip = render_filmstrip(
                 cw,
@@ -2270,7 +1973,7 @@ mod tests {
 
             assert!(safe_bottom <= caption.y as f32, "safe overlaps caption");
             assert!(caption.y + caption.height as i32 <= filmstrip.y);
-            assert!(filmstrip.y + filmstrip.height as i32 <= toolbar.y);
+            assert_eq!(filmstrip.y + filmstrip.height as i32 + FILMSTRIP_GAP as i32, toolbar.y);
             assert_eq!(
                 toolbar.y + toolbar.height as i32 + TOOLBAR_BOTTOM_MARGIN as i32,
                 ch as i32
@@ -2304,50 +2007,57 @@ mod tests {
     // Action bar rendering
     // -----------------------------------------------------------------------
 
+    fn assert_monochrome(layer: &OverlayLayer) {
+        for px in layer.data.chunks_exact(4) {
+            assert!(
+                (px[0] as i32 - px[1] as i32).abs() <= 1
+                    && (px[1] as i32 - px[2] as i32).abs() <= 1,
+                "non-monochrome pixel {px:?}"
+            );
+        }
+    }
+
     #[test]
     fn action_bar_render_geometry_pixels_and_opacity() {
         let (cw, ch) = (1024u32, 768u32);
-        let layer = render_action_bar(cw, ch, None, None, false, false, 1.0).unwrap();
-        assert_eq!((layer.width, layer.height), (556, 54));
-        assert_eq!((layer.x, layer.y), (234, 702));
-        assert_eq!(layer.data.len(), 556 * 54 * 4);
+        let layer = render_action_bar(cw, ch, None, None, false, 1.0).unwrap();
+        assert_eq!((layer.width, layer.height), (TOOLBAR_WIDTH, TOOLBAR_HEIGHT));
+        assert_eq!((layer.width, layer.height), (228, 58));
+        assert_eq!((layer.x, layer.y), (398, 698));
+        assert_eq!(layer.data.len(), 228 * 58 * 4);
         assert_eq!(
             layer.data.len(),
             layer.width as usize * layer.height as usize * 4
         );
         assert_premul(&layer);
+        assert_monochrome(&layer);
 
-        // Rounded corners transparent; bar background translucent and visible.
-        assert_eq!(pixel_at(&layer.data, 556, 0, 0), [0, 0, 0, 0]);
-        assert_eq!(pixel_at(&layer.data, 556, 555, 0), [0, 0, 0, 0]);
-        assert_eq!(pixel_at(&layer.data, 556, 0, 53), [0, 0, 0, 0]);
-        assert_eq!(pixel_at(&layer.data, 556, 555, 53), [0, 0, 0, 0]);
-        let bg = pixel_at(&layer.data, 556, 170, 27);
-        assert!(bg[3] > 100 && bg[3] < 255, "bar background alpha {bg:?}");
+        // Rounded capsule corners transparent; neutral glass background visible
+        // in an inter-button gap.
+        assert_eq!(pixel_at(&layer.data, 228, 0, 0), [0, 0, 0, 0]);
+        assert_eq!(pixel_at(&layer.data, 228, 227, 0), [0, 0, 0, 0]);
+        assert_eq!(pixel_at(&layer.data, 228, 0, 57), [0, 0, 0, 0]);
+        assert_eq!(pixel_at(&layer.data, 228, 227, 57), [0, 0, 0, 0]);
+        let bg = pixel_at(&layer.data, 228, 58, 29);
+        assert!(bg[3] > 100 && bg[3] < 255, "capsule background alpha {bg:?}");
 
-        // Lighter wing backing exists on both sides of the play button and
-        // differs from the plain bar background.
-        let wing = pixel_at(&layer.data, 556, 228, 27);
-        let wing_right = pixel_at(&layer.data, 556, 328, 27);
-        assert_ne!(wing, bg);
-        assert_ne!(wing, [0, 0, 0, 0]);
-        assert_ne!(wing_right, bg);
-        assert!(wing[3] > bg[3], "wing should lighten the bar area");
-
-        // Every action has rendered pixels at its plate/circle probe.
+        // Every action has a raised circular plate at its probe pixel, brighter
+        // than the capsule background, with monochrome channels.
         for action in ACTION_BAR_ORDER {
             let probe = probe_pixel(&layer, action);
             assert!(probe[3] > 150, "{action:?} probe alpha was {probe:?}");
             assert!(
                 weight(probe) > weight(bg),
-                "{action:?} button should be brighter than the bar"
+                "{action:?} button should be brighter than the capsule"
+            );
+            assert!(
+                (probe[0] as i32 - probe[1] as i32).abs() <= 1
+                    && (probe[1] as i32 - probe[2] as i32).abs() <= 1,
+                "{action:?} probe not monochrome: {probe:?}"
             );
         }
 
-        // Every button has bright white icon pixels inside its hit rect
-        // (the "1:1" label's center falls in the blank row of the colon, and
-        // the unfilled star is hollow, so count lit pixels instead of probing
-        // the exact center).
+        // Every button has bright white icon pixels inside its hit rect.
         for action in ACTION_BAR_ORDER {
             let (rx, ry, rw, rh) = action_rect(cw, ch, action).unwrap();
             let lx = (rx - layer.x) as u32;
@@ -2355,7 +2065,7 @@ mod tests {
             let mut bright = 0usize;
             for y in ly..ly + rh {
                 for x in lx..lx + rw {
-                    let p = pixel_at(&layer.data, 556, x, y);
+                    let p = pixel_at(&layer.data, 228, x, y);
                     if p[3] > 180 && p[0] > 170 && p[1] > 170 && p[2] > 170 {
                         bright += 1;
                     }
@@ -2365,14 +2075,14 @@ mod tests {
         }
 
         // Opacity <= 0 / NaN -> None.
-        assert!(render_action_bar(cw, ch, None, None, false, false, 0.0).is_none());
-        assert!(render_action_bar(cw, ch, None, None, false, false, -0.2).is_none());
-        assert!(render_action_bar(cw, ch, None, None, false, false, f32::NAN).is_none());
+        assert!(render_action_bar(cw, ch, None, None, false, 0.0).is_none());
+        assert!(render_action_bar(cw, ch, None, None, false, -0.2).is_none());
+        assert!(render_action_bar(cw, ch, None, None, false, f32::NAN).is_none());
 
         // Opacity scales every channel of the finished overlay; >= 1 is full.
-        let half = render_action_bar(cw, ch, None, None, false, false, 0.5).unwrap();
-        let quarter = render_action_bar(cw, ch, None, None, false, false, 0.25).unwrap();
-        let above = render_action_bar(cw, ch, None, None, false, false, 2.5).unwrap();
+        let half = render_action_bar(cw, ch, None, None, false, 0.5).unwrap();
+        let quarter = render_action_bar(cw, ch, None, None, false, 0.25).unwrap();
+        let above = render_action_bar(cw, ch, None, None, false, 2.5).unwrap();
         assert_eq!(above.data, layer.data);
         for ((f, h), q) in layer
             .data
@@ -2390,16 +2100,13 @@ mod tests {
     #[test]
     fn hover_and_pressed_change_only_the_target_button() {
         let (cw, ch) = (1024u32, 768u32);
-        let normal = render_action_bar(cw, ch, None, None, false, false, 1.0).unwrap();
-        let bw = 556;
+        let normal = render_action_bar(cw, ch, None, None, false, 1.0).unwrap();
+        let bw = 228;
 
         for action in ACTION_BAR_ORDER {
-            let hovered =
-                render_action_bar(cw, ch, Some(action), None, false, false, 1.0).unwrap();
-            let pressed =
-                render_action_bar(cw, ch, None, Some(action), false, false, 1.0).unwrap();
-            let both =
-                render_action_bar(cw, ch, Some(action), Some(action), false, false, 1.0).unwrap();
+            let hovered = render_action_bar(cw, ch, Some(action), None, false, 1.0).unwrap();
+            let pressed = render_action_bar(cw, ch, None, Some(action), false, 1.0).unwrap();
+            let both = render_action_bar(cw, ch, Some(action), Some(action), false, 1.0).unwrap();
 
             assert_ne!(hovered.data, normal.data, "hover had no effect on {action:?}");
             assert_ne!(pressed.data, normal.data, "press had no effect on {action:?}");
@@ -2409,6 +2116,8 @@ mod tests {
             );
             // Pressed styling takes precedence over hover.
             assert_eq!(pressed.data, both.data);
+            assert_monochrome(&hovered);
+            assert_monochrome(&pressed);
 
             let (rx, ry, rw, rh) = action_rect(cw, ch, action).unwrap();
             let lx = (rx - normal.x) as u32;
@@ -2423,12 +2132,9 @@ mod tests {
             assert!(weight(pp) < weight(pn), "press not darker for {action:?}");
 
             // Everything outside the action's hit rectangle is untouched.
-            for y in 0..54u32 {
+            for y in 0..58u32 {
                 for x in 0..bw {
-                    let inside = x >= lx
-                        && x < lx + rw
-                        && y >= ly
-                        && y < ly + rh;
+                    let inside = x >= lx && x < lx + rw && y >= ly && y < ly + rh;
                     if inside {
                         continue;
                     }
@@ -2443,102 +2149,61 @@ mod tests {
     }
 
     #[test]
-    fn slideshow_and_favorite_active_states_highlight_their_buttons() {
+    fn slideshow_active_state_inverts_play_button_monochrome() {
         let (cw, ch) = (1024u32, 768u32);
-        let idle = render_action_bar(cw, ch, None, None, false, false, 1.0).unwrap();
-        let playing = render_action_bar(cw, ch, None, None, true, false, 1.0).unwrap();
+        let idle = render_action_bar(cw, ch, None, None, false, 1.0).unwrap();
+        let playing = render_action_bar(cw, ch, None, None, true, 1.0).unwrap();
+        assert_monochrome(&playing);
 
-        // Playing slideshow changes only the center play button.
+        // Playing slideshow changes only the play button.
         let (sx, sy, sw, sh) = action_rect(cw, ch, Action::Slideshow).unwrap();
         let lx = (sx - idle.x) as u32;
         let ly = (sy - idle.y) as u32;
         assert_ne!(idle.data, playing.data);
         assert_premul(&playing);
-        for y in 0..54u32 {
-            for x in 0..556u32 {
+        for y in 0..58u32 {
+            for x in 0..228u32 {
                 let inside = x >= lx && x < lx + sw && y >= ly && y < ly + sh;
                 if !inside {
                     assert_eq!(
-                        pixel_at(&idle.data, 556, x, y),
-                        pixel_at(&playing.data, 556, x, y),
+                        pixel_at(&idle.data, 228, x, y),
+                        pixel_at(&playing.data, 228, x, y),
                         "slideshow state leaked outside play button at ({x},{y})"
                     );
                 }
             }
         }
-        // Idle play triangle is white at the center; playing has pause bars
-        // with a blue accent gap at the center.
-        let center_idle = pixel_at(&idle.data, 556, lx + 20, ly + 20);
-        let center_playing = pixel_at(&playing.data, 556, lx + 20, ly + 20);
-        assert!(center_idle[0] > 200 && center_idle[1] > 200 && center_idle[2] > 200);
+        // Playing uses a light neutral circle with dark pause bars.
+        let center_playing = pixel_at(&playing.data, 228, lx + 22, ly + 22);
         assert!(
-            center_playing[0] > center_playing[2] + 50,
-            "active play button should be blue: {center_playing:?}"
+            center_playing[3] > 200
+                && center_playing[0] > 170
+                && center_playing[1] > 170
+                && center_playing[2] > 170,
+            "active play circle should be light monochrome: {center_playing:?}"
         );
-        // Pause bars are lit on the left/right bar positions.
-        let bar_playing = pixel_at(&playing.data, 556, lx + 15, ly + 20);
-        assert!(bar_playing[3] > 200 && bar_playing[0] > 200 && bar_playing[1] > 200);
+        let bar_playing = pixel_at(&playing.data, 228, lx + 17, ly + 22);
+        assert!(
+            bar_playing[3] > 200
+                && bar_playing[0] < 110
+                && bar_playing[1] < 110
+                && bar_playing[2] < 110,
+            "pause bar should be dark monochrome: {bar_playing:?}"
+        );
 
-        // Active slideshow still responds to hover/press at the center button.
+        // Active slideshow still responds to hover/press at the play button.
         let playing_hover =
-            render_action_bar(cw, ch, Some(Action::Slideshow), None, true, false, 1.0).unwrap();
+            render_action_bar(cw, ch, Some(Action::Slideshow), None, true, 1.0).unwrap();
         let playing_pressed =
-            render_action_bar(cw, ch, None, Some(Action::Slideshow), true, false, 1.0).unwrap();
+            render_action_bar(cw, ch, None, Some(Action::Slideshow), true, 1.0).unwrap();
         let p_active = probe_pixel(&playing, Action::Slideshow);
         let p_hover = probe_pixel(&playing_hover, Action::Slideshow);
         let p_pressed = probe_pixel(&playing_pressed, Action::Slideshow);
         assert_ne!(p_active, p_hover);
         assert_ne!(p_active, p_pressed);
         assert_ne!(p_hover, p_pressed);
-
-        // Favorite active: filled gold star and warm highlight, confined to
-        // the Favorite button.
-        let fav = render_action_bar(cw, ch, None, None, false, true, 1.0).unwrap();
-        assert_ne!(idle.data, fav.data);
-        let (fx, fy, fw, fh) = action_rect(cw, ch, Action::Favorite).unwrap();
-        let flx = (fx - idle.x) as u32;
-        let fly = (fy - idle.y) as u32;
-        for y in 0..54u32 {
-            for x in 0..556u32 {
-                let inside = x >= flx && x < flx + fw && y >= fly && y < fly + fh;
-                if !inside {
-                    assert_eq!(
-                        pixel_at(&idle.data, 556, x, y),
-                        pixel_at(&fav.data, 556, x, y),
-                        "favorite state leaked outside its button at ({x},{y})"
-                    );
-                }
-            }
-        }
-        // Filled star contains gold pixels; inactive outline does not.
-        let mut fav_gold = 0usize;
-        let mut idle_gold = 0usize;
-        for y in 0..fh as u32 {
-            for x in 0..fw as u32 {
-                let is_gold = |p: [u8; 4]| p[2] > 170 && p[1] > 120 && p[0] < 140 && p[3] > 200;
-                if is_gold(pixel_at(&fav.data, 556, flx + x, fly + y)) {
-                    fav_gold += 1;
-                }
-                if is_gold(pixel_at(&idle.data, 556, flx + x, fly + y)) {
-                    idle_gold += 1;
-                }
-            }
-        }
-        assert!(fav_gold > 30, "filled favorite star should be gold");
-        assert_eq!(idle_gold, 0, "inactive favorite should not be gold");
-        // Active favorite responds to hover/press.
-        let fav_hover =
-            render_action_bar(cw, ch, Some(Action::Favorite), None, false, true, 1.0).unwrap();
-        let fav_pressed =
-            render_action_bar(cw, ch, None, Some(Action::Favorite), false, true, 1.0).unwrap();
-        let q0 = probe_pixel(&fav, Action::Favorite);
-        let q1 = probe_pixel(&fav_hover, Action::Favorite);
-        let q2 = probe_pixel(&fav_pressed, Action::Favorite);
-        assert_ne!(q0, q1);
-        assert_ne!(q0, q2);
-        assert_ne!(q1, q2);
-        assert!(weight(q1) > weight(q0));
-        assert!(weight(q2) < weight(q0));
+        assert!(weight(p_hover) > weight(p_active));
+        assert!(weight(p_pressed) < weight(p_active));
     }
 
     // -----------------------------------------------------------------------
@@ -2669,8 +2334,9 @@ mod tests {
         // Too-small windows fail gracefully; exact minimum fits at the top-left.
         assert!(render_caption(0, 0, 1.0).is_none());
         assert!(render_caption(pw - 1, 400, 1.0).is_none());
-        assert!(render_caption(cw, 145, 1.0).is_none());
-        let min = render_caption(pw, 146, 1.0).unwrap();
+        let min_h = STACK_BELOW_CAPTION + CAPTION_PATCH_HEIGHT;
+        assert!(render_caption(cw, min_h - 1, 1.0).is_none());
+        let min = render_caption(pw, min_h, 1.0).unwrap();
         assert_eq!((min.x, min.y), (0, 0));
         assert_eq!((min.width, min.height), (pw, 24));
     }
@@ -2752,8 +2418,8 @@ mod tests {
         assert!(white > 300, "bitmap caption white pixels: {white}");
         assert!(shadow > 40, "bitmap caption shadow pixels: {shadow}");
 
-        // Bitmap "1:1" label in a 36x32 pill-local buffer.
-        let (w, h) = (PILL_WIDTH as u32, PILL_HEIGHT as u32);
+        // Bitmap "1:1" label in its 36x32 label-local buffer.
+        let (w, h) = (LABEL_WIDTH as u32, LABEL_HEIGHT as u32);
         let mut buf = vec![0u8; (w * h * 4) as usize];
         draw_one_to_one_bitmap(&mut buf, w, h, 0.0, 0.0, premul([250, 250, 250], 240));
         let mut lit = 0usize;
@@ -2774,7 +2440,7 @@ mod tests {
         assert!(lit > 30, "bitmap 1:1 label too sparse: {lit}");
         assert!((min_x + max_x) as f32 / 2.0 - 18.0 < 4.0);
         assert!((min_y + max_y) as f32 / 2.0 - 16.0 < 4.0);
-        // Stayed inside the pill box.
+        // Stayed inside the label box.
         assert!(min_x > 0 && max_x < w - 1 && min_y > 0 && max_y < h - 1);
     }
 
@@ -2818,9 +2484,9 @@ mod tests {
     #[test]
     fn one_to_one_label_is_clickable_and_tinted_per_state() {
         let (cw, ch) = (1024u32, 768u32);
-        let normal = render_action_bar(cw, ch, None, None, false, false, 1.0).unwrap();
+        let normal = render_action_bar(cw, ch, None, None, false, 1.0).unwrap();
         let (rx, ry, rw, rh) = action_rect(cw, ch, Action::OneToOne).unwrap();
-        assert_eq!((rw, rh), (36, 32));
+        assert_eq!((rw, rh), (44, 44));
         assert_eq!(
             hit_test(cw, ch, rx + rw as i32 / 2, ry + rh as i32 / 2),
             Some(Action::OneToOne)
@@ -2848,9 +2514,9 @@ mod tests {
 
         // The label is tinted by the button state like the other icons.
         let hovered =
-            render_action_bar(cw, ch, Some(Action::OneToOne), None, false, false, 1.0).unwrap();
+            render_action_bar(cw, ch, Some(Action::OneToOne), None, false, 1.0).unwrap();
         let pressed =
-            render_action_bar(cw, ch, None, Some(Action::OneToOne), false, false, 1.0).unwrap();
+            render_action_bar(cw, ch, None, Some(Action::OneToOne), false, 1.0).unwrap();
         let pn = pixel_at(&normal.data, normal.width, best_pos.0, best_pos.1);
         let ph = pixel_at(&hovered.data, hovered.width, best_pos.0, best_pos.1);
         let pp = pixel_at(&pressed.data, pressed.width, best_pos.0, best_pos.1);
@@ -2858,7 +2524,7 @@ mod tests {
         assert!(weight(pp) < weight(pn), "press should darken the 1:1 label");
 
         if let Some(label) = smooth_label_mask() {
-            assert_eq!((label.width, label.height), (rw, rh));
+            assert_eq!((label.width as i32, label.height as i32), (LABEL_WIDTH, LABEL_HEIGHT));
             assert!(label.mask.iter().any(|&c| c > 0 && c < 255));
             assert!(label.mask.iter().any(|&c| c == 0));
             assert!(label.mask.iter().filter(|&&c| c > 0).count() > 20);
@@ -2875,26 +2541,26 @@ mod tests {
     fn filmstrip_hover_rect_covers_bottom_controls() {
         let (cw, ch) = (1024u32, 768u32);
         let (rx, ry, rw, rh) = filmstrip_hover_rect(cw, ch).unwrap();
-        assert_eq!(rx, (1024 - 556) / 2);
-        assert_eq!(ry, 768 - 118);
-        assert_eq!(rw, 556);
-        assert_eq!(rh, 118);
+        assert_eq!(rx, (1024 - TOOLBAR_WIDTH as i32) / 2);
+        assert_eq!(ry, 768 - 122);
+        assert_eq!(rw, TOOLBAR_WIDTH);
+        assert_eq!(rh, 122);
         assert!(ry + rh as i32 == ch as i32);
         // Includes every button center and the filmstrip / caption gap area.
         for action in ACTION_BAR_ORDER {
             let (cx, cy) = center_of(action, cw, ch);
             assert!(cx >= rx && cx < rx + rw as i32 && cy >= ry && cy < ry + rh as i32);
         }
-        // Includes the filmstrip slot (y = 650..696) but not image/caption.
+        // Includes the filmstrip slot (y = 646..692) but not image/caption.
         assert!(650 >= ry);
         assert!(630 < ry);
         assert!(600 < ry);
         // None when the toolbar cannot fit.
-        assert!(filmstrip_hover_rect(555, 768).is_none());
-        assert!(filmstrip_hover_rect(1024, 65).is_none());
+        assert!(filmstrip_hover_rect(227, 768).is_none());
+        assert!(filmstrip_hover_rect(1024, 69).is_none());
         assert!(filmstrip_hover_rect(0, 0).is_none());
         // Short window that still fits the toolbar clamps to the top edge.
-        assert_eq!(filmstrip_hover_rect(1024, 66), Some((234, 0, 556, 66)));
+        assert_eq!(filmstrip_hover_rect(1024, 70), Some(((1024 - TOOLBAR_WIDTH as i32) / 2, 0, TOOLBAR_WIDTH, 70)));
     }
 
     #[test]
@@ -2920,14 +2586,14 @@ mod tests {
         // width = 2*6 pad + 3*50 tiles + 2*4 gaps = 170.
         assert_eq!((layer.width, layer.height), (170, 46));
         assert_eq!(layer.x, (1024 - 170) / 2);
-        assert_eq!(layer.y, 768 - 118);
+        assert_eq!(layer.y, 768 - 122);
         assert_eq!(layer.data.len(), 170 * 46 * 4);
         assert_eq!(
             layer.data.len(),
             layer.width as usize * layer.height as usize * 4
         );
         assert_premul(&layer);
-        assert_eq!(layer.y + layer.height as i32 + 6, 768 - 66); // 6 px above toolbar
+        assert_eq!(layer.y + layer.height as i32 + 6, 768 - 70); // 6 px above toolbar
 
         let tile_origin = |slot: u32| (6 + slot * 54, 5u32);
         let center = |slot: u32| {
@@ -3037,7 +2703,7 @@ mod tests {
         let layer = render_filmstrip(cw, ch, &items, 1.0).unwrap();
         assert_eq!((layer.width, layer.height), (440, 46));
         assert_eq!(layer.x, (1024 - 440) / 2);
-        assert_eq!(layer.y, 768 - 118);
+        assert_eq!(layer.y, 768 - 122);
         let tile_center = |slot: u32| (6 + slot * 54 + 25, 5 + 18);
         for slot in 0..8u32 {
             let item_index = 4 + slot;
@@ -3087,7 +2753,7 @@ mod tests {
         let layer = render_filmstrip(cw, ch, &single, 1.0).unwrap();
         assert_eq!((layer.width, layer.height), (62, 46));
         assert_eq!(layer.x, (1024 - 62) / 2);
-        assert_eq!(layer.y, 768 - 118);
+        assert_eq!(layer.y, 768 - 122);
 
         let two = [
             FilmstripItem {
@@ -3110,15 +2776,15 @@ mod tests {
         assert!(render_filmstrip(cw, ch, &single, -0.3).is_none());
         assert!(render_filmstrip(cw, ch, &single, f32::NAN).is_none());
         assert!(render_filmstrip(61, 768, &single, 1.0).is_none());
-        assert!(render_filmstrip(1024, 117, &single, 1.0).is_none());
+        assert!(render_filmstrip(1024, 121, &single, 1.0).is_none());
         assert!(render_filmstrip(0, 0, &single, 1.0).is_none());
 
         // Exact minimum size for one tile fits at the top-left corner.
-        let min = render_filmstrip(62, 118, &single, 1.0).unwrap();
+        let min = render_filmstrip(62, 122, &single, 1.0).unwrap();
         assert_eq!((min.x, min.y), (0, 0));
-        let too_narrow = render_filmstrip(61, 118, &single, 1.0);
+        let too_narrow = render_filmstrip(61, 122, &single, 1.0);
         assert!(too_narrow.is_none());
-        let too_short = render_filmstrip(62, 117, &single, 1.0);
+        let too_short = render_filmstrip(62, 121, &single, 1.0);
         assert!(too_short.is_none());
 
         // Opacity scales every premultiplied channel; >= 1 is full.

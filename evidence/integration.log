@@ -1,7 +1,7 @@
 testdata sorted: ['big_12mp.jpg', 'big_noisy_12mp.jpg', 'corrupt.jpg', 'sample_24.bmp', 'sample_baseline.jpg', 'sample_orient6.jpg', 'sample_progressive.jpg', 'sample_rgb.png', 'sample_rgb.tiff', 'sample_rgba.png']
 primary work area: (0, 0, 1920, 1046)
 PASS GPU by default active with mirsani foto branding (event=gpu_ready, title='sample_baseline.jpg - mirsani foto (GPU (D3D11))')
-PASS window has branded shutter icon handles (small=832243475, big=178848187)
+PASS window has branded shutter icon handles (small=101452987, big=372247143)
 PASS GPU primary path presents via DirectComposition swapchain (presentation_path=dcomp)
 PASS default window is borderless fullscreen work area (0, 0, 1920, 1046) == (0, 0, 1920, 1046)
 PASS baseline JPEG full decode displayed
@@ -11,19 +11,19 @@ PASS F11 switches to centered smaller layered window (288, 157, 1632, 889)
 PASS second F11 returns to fullscreen work area (0, 0, 1920, 1046)
 PASS WM_DISPLAYCHANGE/WM_DPICHANGED work-area handler keeps fullscreen rect cleanly
 PASS slideshow auto-advances to sample_orient6.jpg
-PASS slideshow crossfade transition ran for 421.9 ms
+PASS slideshow crossfade transition ran for 430.7 ms
 PASS slideshow stop logged
 PASS clean exit code 0
 PASS CPU flag forces CPU backend (title='sample_rgba.png - mirsani foto (CPU)')
 PASS CPU mode decodes RGBA PNG and displays
 PASS CPU mode clean exit 0
-PASS format sample_rgb.tiff displayed (image_full_displayed backend=CPU at 66.6 ms internal)
+PASS format sample_rgb.tiff displayed (image_full_displayed backend=CPU at 61.7 ms internal)
 PASS format sample_rgb.tiff clean exit 0
-PASS format sample_24.bmp displayed (image_full_displayed backend=CPU at 61.5 ms internal)
+PASS format sample_24.bmp displayed (image_full_displayed backend=CPU at 71.4 ms internal)
 PASS format sample_24.bmp clean exit 0
-PASS format sample_progressive.jpg displayed (image_full_displayed backend=CPU at 71.8 ms internal)
+PASS format sample_progressive.jpg displayed (image_full_displayed backend=CPU at 73.1 ms internal)
 PASS format sample_progressive.jpg clean exit 0
-PASS format sample_orient6.jpg displayed (image_full_displayed backend=CPU at 58.8 ms internal)
+PASS format sample_orient6.jpg displayed (image_full_displayed backend=CPU at 61.0 ms internal)
 PASS format sample_orient6.jpg clean exit 0
 PASS corrupt image shows non-modal error title (title='Unable to open corrupt.jpg - mirsani foto (CPU)')
 PASS corrupt image logs decode_error
@@ -41,7 +41,7 @@ PASS Favorite writes path to own settings file
 PASS favorite-on run clean exit 0
 PASS Favorite state restores after restart
 PASS favorite-off restart clean exit 0
-PASS live SlideLeft slideshow transition ran for 439.7 ms
+PASS live SlideLeft slideshow transition ran for 452.5 ms
 PASS transition cycle run clean exit 0
 PASS live simulated GPU render failure switches app to CPU fallback (title='sample_baseline.jpg - mirsani foto (CPU)')
 PASS live fallback_to_cpu logged
@@ -55,7 +55,7 @@ PASS simulated multi-monitor run clean exit 0
 PASS WM_DROPFILES switches to dropped image (title='sample_rgba.png - mirsani foto (CPU)')
 PASS dropped image decoded and displayed
 PASS drag-drop run clean exit 0
-PASS open-file dialog is created (hwnd=15796732)
+PASS open-file dialog is created (hwnd=10420256)
 PASS open dialog closes/cancels cleanly
 PASS viewer remains responsive after cancelling open dialog
 PASS viewer title unchanged after cancelling open dialog
@@ -69,15 +69,15 @@ PASS decoder full-abort isolation run clean exit 0
 PASS fault-injected preview worker abort ran in child process
 PASS viewer survives preview worker abort and displays full image
 PASS decoder preview-abort isolation run clean exit 0
-PASS noisy 12MP preview-first (GPU): preview 175.6 ms, full 297.5 ms (request 22.9)
+PASS noisy 12MP preview-first (GPU): preview 168.0 ms, full 276.1 ms (request 21.8)
 PASS noisy 12MP GPU clean exit 0
-PASS noisy 12MP preview-first (CPU): preview 164.9 ms, full 261.9 ms (request 22.2)
+PASS noisy 12MP preview-first (CPU): preview 168.8 ms, full 259.5 ms (request 21.0)
 PASS noisy 12MP CPU clean exit 0
-GPU warm startup samples: [{"idle_ms": 98.3, "window_ms": 98.8, "first_paint_ms": 7.0, "gpu_ready_ms": 78.2, "image_displayed_ms": 121.2, "image_full_ms": 121.1}, {"idle_ms": 110.4, "window_ms": 111.0, "first_paint_ms": 9.1, "gpu_ready_ms": 88.1, "image_displayed_ms": 137.0, "image_full_ms": 136.9}, {"idle_ms": 103.3, "window_ms": 103.7, "first_paint_ms": 8.1, "gpu_ready_ms": 81.8, "image_displayed_ms": 134.3, "image_full_ms": 134.2}]
-PASS GPU warm window+idle median 103.3 ms < 300 ms
-PASS GPU image displayed internal median 134.3 ms < 500 ms
-CPU warm startup samples: [{"idle_ms": 43.1, "window_ms": 43.6, "first_paint_ms": 7.2, "gpu_ready_ms": null, "image_displayed_ms": 68.9, "image_full_ms": 68.8}, {"idle_ms": 42.1, "window_ms": 42.7, "first_paint_ms": 7.6, "gpu_ready_ms": null, "image_displayed_ms": 66.0, "image_full_ms": 65.9}, {"idle_ms": 45.4, "window_ms": 45.8, "first_paint_ms": 7.7, "gpu_ready_ms": null, "image_displayed_ms": 68.3, "image_full_ms": 68.2}]
-PASS CPU warm window+idle median 43.1 ms < 300 ms
-PASS CPU image displayed internal median 68.3 ms < 500 ms
+GPU warm startup samples: [{"idle_ms": 93.4, "window_ms": 93.7, "first_paint_ms": 7.9, "gpu_ready_ms": 74.9, "image_displayed_ms": 150.3, "image_full_ms": 150.2}, {"idle_ms": 94.3, "window_ms": 94.6, "first_paint_ms": 7.8, "gpu_ready_ms": 74.0, "image_displayed_ms": 159.0, "image_full_ms": 158.9}, {"idle_ms": 96.7, "window_ms": 97.0, "first_paint_ms": 8.1, "gpu_ready_ms": 78.1, "image_displayed_ms": 149.1, "image_full_ms": 149.0}]
+PASS GPU warm window+idle median 94.3 ms < 300 ms
+PASS GPU image displayed internal median 150.3 ms < 500 ms
+CPU warm startup samples: [{"idle_ms": 42.2, "window_ms": 42.5, "first_paint_ms": 7.7, "gpu_ready_ms": null, "image_displayed_ms": 72.0, "image_full_ms": 71.9}, {"idle_ms": 44.9, "window_ms": 45.3, "first_paint_ms": 7.5, "gpu_ready_ms": null, "image_displayed_ms": 69.4, "image_full_ms": 69.4}, {"idle_ms": 41.9, "window_ms": 42.3, "first_paint_ms": 7.7, "gpu_ready_ms": null, "image_displayed_ms": 66.6, "image_full_ms": 66.5}]
+PASS CPU warm window+idle median 42.2 ms < 300 ms
+PASS CPU image displayed internal median 69.4 ms < 500 ms
 
 SUMMARY: 77 passed, 0 failed

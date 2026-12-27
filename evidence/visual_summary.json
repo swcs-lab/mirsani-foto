@@ -1,5 +1,5 @@
 {
-  "passed": 67,
+  "passed": 65,
   "failed": 0,
   "results": [
     {
@@ -56,11 +56,15 @@
     },
     {
       "ok": true,
-      "msg": "bottom toolbar drawn with dark pills and bright icons (bright=576, dark=22978)"
+      "msg": "compact monochrome toolbar drawn with dark circles and white icons (bright=344, dark=11690)"
     },
     {
       "ok": true,
-      "msg": "center Play button/wings opaque at bar center (255, 255, 255)"
+      "msg": "center Play button opaque at bar center (240, 240, 240)"
+    },
+    {
+      "ok": true,
+      "msg": "monochrome capsule gap stays dark/neutral (23, 55, 39)"
     },
     {
       "ok": true,
@@ -76,11 +80,7 @@
     },
     {
       "ok": true,
-      "msg": "ZoomIn button runs eased animation over 14 frames"
-    },
-    {
-      "ok": true,
-      "msg": "ZoomIn button zooms image (edge bg (13, 177, 99) -> (219, 60, 30), mean diff 14.8)"
+      "msg": "1:1 button runs eased animation over 14 frames"
     },
     {
       "ok": true,
@@ -108,15 +108,7 @@
     },
     {
       "ok": true,
-      "msg": "Favorite button toggles star state (1084 px changed)"
-    },
-    {
-      "ok": true,
-      "msg": "Favorite button toggles back off"
-    },
-    {
-      "ok": true,
-      "msg": "Play button shows active slideshow state (1238 px changed)"
+      "msg": "Play button shows active monochrome slideshow state (1564 px changed)"
     },
     {
       "ok": true,
@@ -140,19 +132,19 @@
     },
     {
       "ok": true,
-      "msg": "real wheel zoom animates smoothly over 14 frames (width 1136 -> intermediates [1232, 1305, 1375, 1402] -> 1420; samples=[(40, 1136), (69, 1232), (102, 1305), (136, 1375), (169, 1402), (202, 1416), (240, 1420)])"
+      "msg": "real wheel zoom animates smoothly over 12 frames (width 1136 -> intermediates [1305, 1380, 1406] -> 1420; samples=[(28, 1136), (61, 1136), (109, 1305), (142, 1380), (176, 1406), (275, 1417)])"
     },
     {
       "ok": true,
-      "msg": "real mouse wheel over image zooms (21.0; edge (13, 177, 99)->(13, 177, 99))"
+      "msg": "real mouse wheel over image zooms (20.9; edge (13, 177, 99)->(13, 177, 99))"
     },
     {
       "ok": true,
-      "msg": "real left-button drag pans image (26.5)"
+      "msg": "real left-button drag pans image (26.3)"
     },
     {
       "ok": true,
-      "msg": "real mouse click hits toolbar ZoomIn (14.8)"
+      "msg": "real mouse click hits toolbar 1:1 (53.1)"
     },
     {
       "ok": true,
@@ -240,7 +232,7 @@
     },
     {
       "ok": true,
-      "msg": "noisy 12MP GPU: preview shown at 212.0 ms, full at 287.3 ms"
+      "msg": "noisy 12MP GPU: preview shown at 190.5 ms, full at 314.7 ms"
     },
     {
       "ok": true,
@@ -256,7 +248,7 @@
     },
     {
       "ok": true,
-      "msg": "noisy 12MP CPU: preview shown at 181.3 ms, full at 292.9 ms"
+      "msg": "noisy 12MP CPU: preview shown at 188.0 ms, full at 295.7 ms"
     },
     {
       "ok": true,

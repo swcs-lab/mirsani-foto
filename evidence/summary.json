@@ -8,7 +8,7 @@
     },
     {
       "ok": true,
-      "msg": "window has branded shutter icon handles (small=832243475, big=178848187)"
+      "msg": "window has branded shutter icon handles (small=101452987, big=372247143)"
     },
     {
       "ok": true,
@@ -48,7 +48,7 @@
     },
     {
       "ok": true,
-      "msg": "slideshow crossfade transition ran for 421.9 ms"
+      "msg": "slideshow crossfade transition ran for 430.7 ms"
     },
     {
       "ok": true,
@@ -72,7 +72,7 @@
     },
     {
       "ok": true,
-      "msg": "format sample_rgb.tiff displayed (image_full_displayed backend=CPU at 66.6 ms internal)"
+      "msg": "format sample_rgb.tiff displayed (image_full_displayed backend=CPU at 61.7 ms internal)"
     },
     {
       "ok": true,
@@ -80,7 +80,7 @@
     },
     {
       "ok": true,
-      "msg": "format sample_24.bmp displayed (image_full_displayed backend=CPU at 61.5 ms internal)"
+      "msg": "format sample_24.bmp displayed (image_full_displayed backend=CPU at 71.4 ms internal)"
     },
     {
       "ok": true,
@@ -88,7 +88,7 @@
     },
     {
       "ok": true,
-      "msg": "format sample_progressive.jpg displayed (image_full_displayed backend=CPU at 71.8 ms internal)"
+      "msg": "format sample_progressive.jpg displayed (image_full_displayed backend=CPU at 73.1 ms internal)"
     },
     {
       "ok": true,
@@ -96,7 +96,7 @@
     },
     {
       "ok": true,
-      "msg": "format sample_orient6.jpg displayed (image_full_displayed backend=CPU at 58.8 ms internal)"
+      "msg": "format sample_orient6.jpg displayed (image_full_displayed backend=CPU at 61.0 ms internal)"
     },
     {
       "ok": true,
@@ -168,7 +168,7 @@
     },
     {
       "ok": true,
-      "msg": "live SlideLeft slideshow transition ran for 439.7 ms"
+      "msg": "live SlideLeft slideshow transition ran for 452.5 ms"
     },
     {
       "ok": true,
@@ -224,7 +224,7 @@
     },
     {
       "ok": true,
-      "msg": "open-file dialog is created (hwnd=15796732)"
+      "msg": "open-file dialog is created (hwnd=10420256)"
     },
     {
       "ok": true,
@@ -280,7 +280,7 @@
     },
     {
       "ok": true,
-      "msg": "noisy 12MP preview-first (GPU): preview 175.6 ms, full 297.5 ms (request 22.9)"
+      "msg": "noisy 12MP preview-first (GPU): preview 168.0 ms, full 276.1 ms (request 21.8)"
     },
     {
       "ok": true,
@@ -288,7 +288,7 @@
     },
     {
       "ok": true,
-      "msg": "noisy 12MP preview-first (CPU): preview 164.9 ms, full 261.9 ms (request 22.2)"
+      "msg": "noisy 12MP preview-first (CPU): preview 168.8 ms, full 259.5 ms (request 21.0)"
     },
     {
       "ok": true,
@@ -296,19 +296,19 @@
     },
     {
       "ok": true,
-      "msg": "GPU warm window+idle median 103.3 ms < 300 ms"
+      "msg": "GPU warm window+idle median 94.3 ms < 300 ms"
     },
     {
       "ok": true,
-      "msg": "GPU image displayed internal median 134.3 ms < 500 ms"
+      "msg": "GPU image displayed internal median 150.3 ms < 500 ms"
     },
     {
       "ok": true,
-      "msg": "CPU warm window+idle median 43.1 ms < 300 ms"
+      "msg": "CPU warm window+idle median 42.2 ms < 300 ms"
     },
     {
       "ok": true,
-      "msg": "CPU image displayed internal median 68.3 ms < 500 ms"
+      "msg": "CPU image displayed internal median 69.4 ms < 500 ms"
     }
   ]
 }

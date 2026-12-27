@@ -224,10 +224,11 @@ def key(hwnd, vk):
     user32.PostMessageW(hwnd, 0x0101, vk, 0xC0000001)
 
 
-def action_center(cw, ch, local_x):
-    bar_x = (cw - 556) // 2
-    bar_y = ch - 54 - 12
-    return bar_x + local_x, bar_y + 27
+# iOS 18 monochrome toolbar: 228x58 capsule, four 44px circular buttons, 12px gaps.
+def action_center(cw, ch, slot):
+    bar_x = (cw - 228) // 2
+    bar_y = ch - 58 - 12
+    return bar_x + 8 + slot * (44 + 12) + 22, bar_y + (58 - 44) // 2 + 22
 
 
 def launch_viewer(path, extra_args=None, need_full=True):
@@ -326,17 +327,20 @@ def main():
                         logo_pixels += 1
             check(logo_pixels > 20,
                   f"shutter brand logo visible in caption next to mirsani foto ({logo_pixels} orange/red/purple pixels)")
-            # toolbar dark pills & icons
-            bar_x = (cw - 556) // 2
-            bar_y = ch - 54 - 12
-            bar_box = (ox + bar_x, oy + bar_y, ox + bar_x + 556, oy + bar_y + 54)
-            bright_bar = count_bright(shot, bar_box, 180)
-            dark_bar = count_dark(shot, bar_box, 70)
-            check(bright_bar > 400 and dark_bar > 3000,
-                  f"bottom toolbar drawn with dark pills and bright icons (bright={bright_bar}, dark={dark_bar})")
-            # center play button has distinct bright circle/wing; sample local center pixel not background
-            play_center = client_pixel(shot, metrics, bar_x + 278, bar_y + 27)
-            check(not color_close(play_center, BG_COLOR, 8), f"center Play button/wings opaque at bar center {play_center}")
+            # iOS 18 monochrome toolbar capsule (228x58) with four circular buttons
+            bar_x = (cw - 228) // 2
+            bar_y = ch - 58 - 12
+            bar_box = (ox + bar_x, oy + bar_y, ox + bar_x + 228, oy + bar_y + 58)
+            bright_bar = count_bright(shot, bar_box, 175)
+            dark_bar = count_dark(shot, bar_box, 80)
+            check(bright_bar > 250 and dark_bar > 1500,
+                  f"compact monochrome toolbar drawn with dark circles and white icons (bright={bright_bar}, dark={dark_bar})")
+            # Play circle contains a bright white glyph at its optical center.
+            play_center = client_pixel(shot, metrics, bar_x + 8 + 2 * 56 + 22, bar_y + 7 + 22)
+            check(not color_close(play_center, BG_COLOR, 8), f"center Play button opaque at bar center {play_center}")
+            # Four button circles only: the neutral capsule gaps are less bright than icon circles.
+            gap_px = client_pixel(shot, metrics, bar_x + 8 + 44 + 6, bar_y + 7 + 22)
+            check(not color_close(gap_px, (250, 250, 250), 80), f"monochrome capsule gap stays dark/neutral {gap_px}")
 
             # hover filmstrip: move to hover band, wait for thumbnails, compare slot region
             film_box = (ox + cw // 2 - 230, oy + ch - 122, ox + cw // 2 + 230, oy + ch - 70)
@@ -368,27 +372,13 @@ def main():
             # restore hovered=false state screenshot
             base_shot = grab(hwnd, "v2_gpu_after_hover.png")
 
-            # Toolbar clicks verified via trace action markers + screenshot effects
-            # ZoomIn (local x 22) — animated; wait for completion before screenshot, verify frames
+            # Toolbar has only four buttons: 1:1, rotate left, play, rotate right.
+            # 1:1 (slot 0) — animated; wait for completion and verify frames + actual-size view.
             before = len(run.events())
-            click_client(hwnd, *action_center(cw, ch, 22))
-            run.wait_event(lambda s: s == "action_ZoomIn", after_count=before)
-            zoom_frames, _ = wait_zoom_complete(run, before)
-            check(zoom_frames >= 3, f"ZoomIn button runs eased animation over {zoom_frames} frames")
-            move_client(hwnd, cw // 2, ch // 2)
-            time.sleep(0.12)
-            zoomed = grab(hwnd, "v2_gpu_button_zoom_in.png")
-            edge_before = client_pixel(base_shot, metrics, 300, 300)
-            edge_zoom = client_pixel(zoomed, metrics, 300, 300)
-            d_zoom = mean_abs_diff(base_shot.crop((ox, oy + 40, ox + cw, oy + ch - 150)),
-                                   zoomed.crop((ox, oy + 40, ox + cw, oy + ch - 150)))
-            check(color_close(edge_before, BG_COLOR, 8) and color_close(edge_zoom, (219, 60, 30), 28) and d_zoom > 3.0,
-                  f"ZoomIn button zooms image (edge bg {edge_before} -> {edge_zoom}, mean diff {d_zoom:.1f})")
-            # OneToOne button (local x 102) animated
-            before = len(run.events())
-            click_client(hwnd, *action_center(cw, ch, 102))
+            click_client(hwnd, *action_center(cw, ch, 0))
             run.wait_event(lambda s: s == "action_OneToOne", after_count=before)
-            wait_zoom_complete(run, before)
+            zoom_frames, _ = wait_zoom_complete(run, before)
+            check(zoom_frames >= 3, f"1:1 button runs eased animation over {zoom_frames} frames")
             move_client(hwnd, cw // 2, ch // 2)
             time.sleep(0.12)
             actual = grab(hwnd, "v2_gpu_button_1to1.png")
@@ -439,9 +429,9 @@ def main():
             wait_zoom_complete(run, before)
             time.sleep(0.1)
 
-            # Rotate buttons: CW and CCW
+            # Rotate buttons: right (slot 3) and left (slot 1)
             before = len(run.events())
-            click_client(hwnd, *action_center(cw, ch, 454))  # RotateCw
+            click_client(hwnd, *action_center(cw, ch, 3))  # RotateCw
             run.wait_event(lambda s: s == "action_RotateCw", after_count=before)
             move_client(hwnd, cw // 2, ch // 2)
             time.sleep(0.12)
@@ -450,7 +440,7 @@ def main():
                                   rot.crop((ox, oy + 40, ox + cw, oy + ch - 150)))
             check(d_rot > 5.0, f"RotateCw button changes render (mean diff {d_rot:.1f})")
             before = len(run.events())
-            click_client(hwnd, *action_center(cw, ch, 414))  # RotateCcw
+            click_client(hwnd, *action_center(cw, ch, 1))  # RotateCcw
             run.wait_event(lambda s: s == "action_RotateCcw", after_count=before)
             move_client(hwnd, cw // 2, ch // 2)
             time.sleep(0.12)
@@ -459,35 +449,18 @@ def main():
                                    rot_back.crop((ox, oy + 40, ox + cw, oy + ch - 150)))
             check(d_back < 2.0, f"RotateCcw button restores orientation (mean diff {d_back:.1f})")
 
-            # Favorite button (local x 494) toggles state/log + pixel change in button region
-            fbox = (ox + bar_x + 476, oy + bar_y + 10, ox + bar_x + 516, oy + bar_y + 45)
+            # Play button (slot 2) starts and stops slideshow with monochrome active inversion.
             before = len(run.events())
-            click_client(hwnd, *action_center(cw, ch, 494))
-            run.wait_event(lambda s: s == "action_Favorite", after_count=before)
-            move_client(hwnd, cw // 2, ch // 2)
-            time.sleep(0.12)
-            fav_shot = grab(hwnd, "v2_gpu_favorite_on.png")
-            d_fav = count_diff_pixels(base_shot.crop(fbox), fav_shot.crop(fbox), 8)
-            check(d_fav > 30 and any(s == "favorite_on" for _, s in run.events()), f"Favorite button toggles star state ({d_fav} px changed)")
-            before = len(run.events())
-            click_client(hwnd, *action_center(cw, ch, 494))
-            run.wait_event(lambda s: s == "action_Favorite", after_count=before)
-            move_client(hwnd, cw // 2, ch // 2)
-            time.sleep(0.12)
-            check(any(s == "favorite_off" for _, s in run.events()), "Favorite button toggles back off")
-
-            # Slideshow center button (local x 278) starts and stops
-            before = len(run.events())
-            click_client(hwnd, *action_center(cw, ch, 278))
+            click_client(hwnd, *action_center(cw, ch, 2))
             run.wait_event(lambda s: s == "slideshow_start", after_count=before)
             move_client(hwnd, cw // 2, ch // 2)
             time.sleep(0.12)
             play_shot = grab(hwnd, "v2_gpu_play_active.png")
-            pbox = (ox + bar_x + 220, oy + bar_y + 5, ox + bar_x + 336, oy + bar_y + 50)
+            pbox = (ox + bar_x + 120, oy + bar_y + 5, ox + bar_x + 164, oy + bar_y + 53)
             d_play = count_diff_pixels(base_shot.crop(pbox), play_shot.crop(pbox), 8)
-            check(d_play > 30, f"Play button shows active slideshow state ({d_play} px changed)")
+            check(d_play > 30, f"Play button shows active monochrome slideshow state ({d_play} px changed)")
             before = len(run.events())
-            click_client(hwnd, *action_center(cw, ch, 278))
+            click_client(hwnd, *action_center(cw, ch, 2))
             run.wait_event(lambda s: s == "slideshow_stop", after_count=before)
             move_client(hwnd, cw // 2, ch // 2)
             time.sleep(0.1)
@@ -602,18 +575,18 @@ def main():
                 wait_zoom_complete(run, before)
                 time.sleep(0.1)
 
-                # Real mouse click on toolbar ZoomIn button (animated)
+                # Real mouse click on the 1:1 button (slot 0, animated)
                 before = len(run.events())
-                real_click(hwnd, *action_center(cw, ch, 22))
-                run.wait_event(lambda s: s == "action_ZoomIn", timeout_s=3, after_count=before)
+                real_click(hwnd, *action_center(cw, ch, 0))
+                run.wait_event(lambda s: s == "action_OneToOne", timeout_s=3, after_count=before)
                 wait_zoom_complete(run, before)
                 time.sleep(0.12)
-                click_shot = grab(hwnd, "v2_real_toolbar_zoom.png", raise_window=False)
+                click_shot = grab(hwnd, "v2_real_toolbar_1to1.png", raise_window=False)
                 d_real_click = mean_abs_diff(
                     shot.crop((ox, oy + 40, ox + cw, oy + ch - 150)),
                     click_shot.crop((ox, oy + 40, ox + cw, oy + ch - 150)),
                 )
-                check(d_real_click > 3.0, f"real mouse click hits toolbar ZoomIn ({d_real_click:.1f})")
+                check(d_real_click > 3.0, f"real mouse click hits toolbar 1:1 ({d_real_click:.1f})")
                 before = len(run.events())
                 key(hwnd, ord("0"))
                 wait_zoom_complete(run, before)

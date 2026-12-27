@@ -12,31 +12,29 @@ PASS GPU image quadrant magenta rendered ((201, 40, 180) ~ (201, 40, 180))
 PASS GPU vs CPU baseline stored (bbox=(392, 44, 1527, 895))
 PASS caption text pixels visible near bottom (470 bright pixels)
 PASS shutter brand logo visible in caption next to mirsani foto (76 orange/red/purple pixels)
-PASS bottom toolbar drawn with dark pills and bright icons (bright=576, dark=22978)
-PASS center Play button/wings opaque at bar center (255, 255, 255)
+PASS compact monochrome toolbar drawn with dark circles and white icons (bright=344, dark=11690)
+PASS center Play button opaque at bar center (240, 240, 240)
+PASS monochrome capsule gap stays dark/neutral (23, 55, 39)
 PASS hover filmstrip appears above toolbar (20156 changed pixels in filmstrip slot)
 PASS hover/filmstrip repaint submitted through dirty-region render request (recomposed full-frame on DComp)
 PASS filmstrip hides when pointer leaves bottom hover region (diff 0)
-PASS ZoomIn button runs eased animation over 14 frames
-PASS ZoomIn button zooms image (edge bg (13, 177, 99) -> (219, 60, 30), mean diff 14.8)
+PASS 1:1 button runs eased animation over 14 frames
 PASS 1:1 button shows actual-size image (bbox=(800, 350, 1119, 589), mean diff 53.1)
 PASS '0' resets to fit view after 1:1 (mean diff 0.0)
 PASS mouse wheel zooms image (mean diff 15.9)
 PASS left-drag pans zoomed image (mean diff 29.8)
 PASS RotateCw button changes render (mean diff 62.9)
 PASS RotateCcw button restores orientation (mean diff 0.0)
-PASS Favorite button toggles star state (1084 px changed)
-PASS Favorite button toggles back off
-PASS Play button shows active slideshow state (1238 px changed)
+PASS Play button shows active monochrome slideshow state (1564 px changed)
 PASS Play button stops slideshow
 PASS GPU visual run clean exit 0
 PASS real-input baseline bbox=(392, 44, 1527, 895)
 PASS WM_NCHITTEST returns HTCLIENT across whole image quadrants ([1, 1, 1, 1])
 PASS WM_NCHITTEST returns HTTRANSPARENT on desktop area (-1)
-PASS real wheel zoom animates smoothly over 14 frames (width 1136 -> intermediates [1232, 1305, 1375, 1402] -> 1420; samples=[(40, 1136), (69, 1232), (102, 1305), (136, 1375), (169, 1402), (202, 1416), (240, 1420)])
-PASS real mouse wheel over image zooms (21.0; edge (13, 177, 99)->(13, 177, 99))
-PASS real left-button drag pans image (26.5)
-PASS real mouse click hits toolbar ZoomIn (14.8)
+PASS real wheel zoom animates smoothly over 12 frames (width 1136 -> intermediates [1305, 1380, 1406] -> 1420; samples=[(28, 1136), (61, 1136), (109, 1305), (142, 1380), (176, 1406), (275, 1417)])
+PASS real mouse wheel over image zooms (20.9; edge (13, 177, 99)->(13, 177, 99))
+PASS real left-button drag pans image (26.3)
+PASS real mouse click hits toolbar 1:1 (53.1)
 PASS real OS mouse input run clean exit 0
 PASS CPU mode transparent desktop background verified
 PASS CPU image visible in safe area (bbox=(392, 44, 1527, 895))
@@ -58,13 +56,13 @@ PASS ICC tagged fixture image visible
 PASS ICC tagged sample pixel (0,0) = (188, 188, 188)
 PASS ICC tagged run clean exit 0
 PASS linear ICC profile brightens mid-gray in GPU/CPU render (untagged (128, 128, 128) -> tagged (188, 188, 188))
-PASS noisy 12MP GPU: preview shown at 212.0 ms, full at 287.3 ms
+PASS noisy 12MP GPU: preview shown at 190.5 ms, full at 314.7 ms
 PASS noisy 12MP visibly rendered in GPU mode (bbox=(392, 44, 1527, 895))
 PASS 12MP center pixel non-background (154, 160, 139)
 PASS noisy 12MP GPU clean exit 0
-PASS noisy 12MP CPU: preview shown at 181.3 ms, full at 292.9 ms
+PASS noisy 12MP CPU: preview shown at 188.0 ms, full at 295.7 ms
 PASS noisy 12MP visibly rendered in CPU mode (bbox=(392, 44, 1527, 895))
 PASS 12MP center pixel non-background (149, 161, 142)
 PASS noisy 12MP CPU clean exit 0
 
-VISUAL SUMMARY: 67 passed, 0 failed
+VISUAL SUMMARY: 65 passed, 0 failed

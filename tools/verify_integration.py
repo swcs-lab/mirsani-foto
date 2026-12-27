@@ -237,15 +237,6 @@ def click_client(hwnd, x, y):
     user32.PostMessageW(hwnd, 0x0202, 0, lp)  # WM_LBUTTONUP
 
 
-def toolbar_button_center(hwnd, local_x):
-    rc = wintypes.RECT()
-    user32.GetClientRect(hwnd, ctypes.byref(rc))
-    cw, ch = rc.right - rc.left, rc.bottom - rc.top
-    bar_x = (cw - 556) // 2
-    bar_y = ch - 54 - 12
-    return bar_x + local_x, bar_y + 27
-
-
 def make_drop_handle(path: Path) -> int:
     wide = str(path).encode("utf-16le") + b"\x00\x00"
     header_size = 20
@@ -462,7 +453,7 @@ def main():
         hwnd = run.wait_window()
         run.wait_event(lambda s: s.startswith("image_full_displayed"))
         before = len(run.events())
-        click_client(hwnd, *toolbar_button_center(hwnd, 494))  # Favorite
+        run.key(ord("F"))  # F / Ctrl+F toggles favorite without a toolbar button
         run.wait_event(lambda s: s == "favorite_on", after_count=before)
         check(fav_settings.exists() and "favorite=" in fav_settings.read_text(encoding="utf-8", errors="replace"),
               "Favorite writes path to own settings file")
@@ -479,7 +470,7 @@ def main():
         check(any(s == "favorite_restored=true" for _, s in run.events()), "Favorite state restores after restart")
         # toggle it back off so the settings entry does not matter for later isolated runs
         before = len(run.events())
-        click_client(hwnd, *toolbar_button_center(hwnd, 494))
+        run.key(ord("F"))
         run.wait_event(lambda s: s == "favorite_off", after_count=before)
         rc = run.close()
         check(rc == 0, f"favorite-off restart clean exit {rc}")
