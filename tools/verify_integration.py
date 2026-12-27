@@ -302,6 +302,10 @@ def main():
         check(get_rect(hwnd) == wa, f"default window is borderless fullscreen work area {get_rect(hwnd)} == {wa}")
         run.wait_event(lambda s: s.startswith("image_full_displayed"))
         check(True, "baseline JPEG full decode displayed")
+        _, open_end = run.wait_event(lambda s: s.startswith("open_anim_end"), timeout_s=3)
+        open_frames = int(open_end.split("frames=", 1)[1]) if "frames=" in open_end else 0
+        check(open_frames >= 10,
+              f"image opening spring animation runs over {open_frames} frames (480 ms)")
 
         # next/prev keys
         cur_idx = sorted_files.index(baseline.name)

@@ -50,6 +50,63 @@ pub fn smoothstep(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// Duration of the spring image-open animation in milliseconds.
+pub const OPEN_ANIMATION_MS: f32 = 480.0;
+
+/// Pose adjustments applied to the image transform/opacity while an image
+/// opens: a slight scale-up from 86% with a soft damped-spring overshoot, a
+/// short upward glide (12 px -> 0), and a quick ease-out fade-in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OpenPose {
+    pub scale: f32,
+    pub opacity: f32,
+    pub offset_y: f32,
+}
+
+impl OpenPose {
+    pub const START_SCALE: f32 = 0.86;
+    pub const START_OFFSET_Y: f32 = 12.0;
+    pub const START: OpenPose = OpenPose {
+        scale: Self::START_SCALE,
+        opacity: 0.0,
+        offset_y: Self::START_OFFSET_Y,
+    };
+    pub const SETTLED: OpenPose = OpenPose {
+        scale: 1.0,
+        opacity: 1.0,
+        offset_y: 0.0,
+    };
+}
+
+/// Sample the image-open spring at `elapsed_ms`. Invalid/negative time returns
+/// the start pose; time at or past `OPEN_ANIMATION_MS` returns the exact settled
+/// pose. The scale curve uses an underdamped harmonic oscillator (damping ratio
+/// 0.56, natural frequency 19 rad/s) so the image overshoots by ~1.7% and
+/// settles like a tactile spring; opacity eases out over the first 45%.
+pub fn open_animation(elapsed_ms: f32) -> OpenPose {
+    if !elapsed_ms.is_finite() || elapsed_ms <= 0.0 {
+        return OpenPose::START;
+    }
+    if elapsed_ms >= OPEN_ANIMATION_MS {
+        return OpenPose::SETTLED;
+    }
+    let t = elapsed_ms / 1000.0;
+    let zeta = 0.56_f32;
+    let omega = 19.0_f32;
+    let wd = omega * (1.0 - zeta * zeta).sqrt();
+    let decay = (-zeta * omega * t).exp();
+    let x = decay * ((wd * t).cos() + (zeta * omega / wd) * (wd * t).sin());
+    let scale = 1.0 - (1.0 - OpenPose::START_SCALE) * x;
+    let offset_y = OpenPose::START_OFFSET_Y * x;
+    let fade_t = (elapsed_ms / (OPEN_ANIMATION_MS * 0.45)).clamp(0.0, 1.0);
+    let opacity = 1.0 - (1.0 - fade_t).powi(3);
+    OpenPose {
+        scale,
+        opacity,
+        offset_y,
+    }
+}
+
 /// Compute adjusted transforms/opacity for progress `t` (0 = previous only,
 /// 1 = current only). `viewport_w`/`viewport_h` are the full client dimensions.
 pub fn apply(
@@ -162,6 +219,53 @@ mod tests {
         assert!((z.previous.pan[0] - (5.0 - 1000.0)).abs() < 1e-3);
         assert!((z.current.pan[0] - (-7.0)).abs() < 1e-3);
         assert_eq!(z.current_opacity, 1.0);
+    }
+
+    #[test]
+    fn open_animation_springs_overshoots_and_settles() {
+        let start = open_animation(0.0);
+        assert_eq!(start, OpenPose::START);
+        assert_eq!(start.scale, 0.86);
+        assert_eq!(start.opacity, 0.0);
+        assert_eq!(start.offset_y, 12.0);
+        assert_eq!(open_animation(-5.0), OpenPose::START);
+        assert_eq!(open_animation(f32::NAN), OpenPose::START);
+        assert_eq!(open_animation(f32::INFINITY), OpenPose::START);
+        assert_eq!(open_animation(OPEN_ANIMATION_MS), OpenPose::SETTLED);
+        assert_eq!(open_animation(OPEN_ANIMATION_MS + 99.0), OpenPose::SETTLED);
+
+        let mut prev_opacity = 0.0_f32;
+        let mut max_scale = 0.0_f32;
+        let mut min_scale = f32::MAX;
+        let mut max_offset = f32::MIN;
+        let mut min_offset = f32::MAX;
+        let mut first_scale = start.scale;
+        for i in 0..=120 {
+            let ms = OPEN_ANIMATION_MS * i as f32 / 120.0;
+            let pose = open_animation(ms);
+            assert!(pose.scale.is_finite() && pose.opacity.is_finite() && pose.offset_y.is_finite());
+            assert!(pose.scale > 0.8 && pose.scale < 1.05, "scale {}", pose.scale);
+            assert!(pose.opacity >= prev_opacity - 1e-6);
+            assert!((0.0..=1.0).contains(&pose.opacity));
+            prev_opacity = pose.opacity;
+            max_scale = max_scale.max(pose.scale);
+            min_scale = min_scale.min(pose.scale);
+            max_offset = max_offset.max(pose.offset_y);
+            min_offset = min_offset.min(pose.offset_y);
+            if i == 30 {
+                first_scale = pose.scale;
+            }
+        }
+        // Starts small, grows, overshoots slightly and returns to 1.0.
+        assert!(first_scale > start.scale, "image scale should grow during open");
+        assert!(max_scale > 1.005, "spring should overshoot slightly: {max_scale}");
+        assert!(max_scale < 1.035, "spring overshoot should stay subtle: {max_scale}");
+        assert!(min_scale >= 0.86 - 1e-6, "scale should not dip below start: {min_scale}");
+        // Upward glide starts at +12, passes 0, and settles with a tiny negative overshoot.
+        assert!(max_offset <= 12.0 + 1e-6 && min_offset < 0.0 && min_offset > -3.0);
+        // Opacity fades in quickly (complete before the spring settles).
+        assert_eq!(open_animation(OPEN_ANIMATION_MS * 0.45).opacity, 1.0);
+        assert_eq!(open_animation(OPEN_ANIMATION_MS * 0.50).opacity, 1.0);
     }
 
     #[test]

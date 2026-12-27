@@ -239,6 +239,7 @@ def launch_viewer(path, extra_args=None, need_full=True):
     r.wait_event(lambda s: s.startswith("image_displayed"), timeout_s=10)
     if need_full:
         r.wait_event(lambda s: s.startswith("image_full_displayed"), timeout_s=10)
+        r.wait_event(lambda s: s.startswith("open_anim_end"), timeout_s=3)
     vi.user32.SetCursorPos(*PARK)
     bring_topmost(hwnd, 0.22)
     time.sleep(0.12)
@@ -594,6 +595,60 @@ def main():
                 user32.SetCursorPos(*PARK)
             rc = run.close()
             check(rc == 0, f"real OS mouse input run clean exit {rc}")
+        finally:
+            if run and run.proc.poll() is None:
+                run.proc.kill()
+
+        # ---- 1d. Spring "haptic" image-open animation (480 ms) ----
+        run = None
+        try:
+            run = vi.Run(BINARY, baseline, extra_args=["--cpu"])
+            hwnd = run.wait_window()
+            bring_topmost(hwnd, 0.02)
+            user32.SetCursorPos(*PARK)
+            run.wait_event(lambda s: s in ("gpu_ready", "gpu_failed", "gpu_disabled_by_flag"), timeout_s=5)
+            run.wait_event(lambda s: s.startswith("image_displayed"), timeout_s=10)
+            cw, ch, ox, oy = client_metrics(hwnd)
+            metrics = (cw, ch, ox, oy)
+            t0 = time.perf_counter()
+            captured = []
+            end_seen = False
+            while time.perf_counter() - t0 < 0.85:
+                rect_now = vi.get_rect(hwnd)
+                mid = ImageGrab.grab(bbox=rect_now).convert("RGB")
+                captured.append((time.perf_counter() - t0, mid))
+                if any(s.startswith("open_anim_end") for _, s in run.events()):
+                    end_seen = True
+                    break
+            if not end_seen:
+                run.wait_event(lambda s: s.startswith("open_anim_end"), timeout_s=3)
+            end_ev = [s for _, s in run.events() if s.startswith("open_anim_end")]
+            open_frames = 0
+            if end_ev and "frames=" in end_ev[-1]:
+                try:
+                    open_frames = int(end_ev[-1].split("frames=", 1)[1])
+                except ValueError:
+                    open_frames = 0
+            time.sleep(0.14)
+            settled_raw = ImageGrab.grab(bbox=vi.get_rect(hwnd)).convert("RGB")
+            final_bbox = image_bbox(settled_raw, metrics)
+            final_w = (final_bbox[2] - final_bbox[0] + 1) if final_bbox else 0
+            samples = []
+            mid_saved = False
+            for dt, im in captured:
+                mb = image_bbox(im, metrics)
+                if mb:
+                    w = mb[2] - mb[0] + 1
+                    samples.append((round(dt * 1000), w))
+                    if not mid_saved and 0 < w < final_w - 18:
+                        im.save(TMP / "opening_mid.png")
+                        mid_saved = True
+            early = [w for _, w in samples if 0 < w < final_w - 18]
+            check(open_frames >= 10 and len(early) >= 1 and final_w > 900,
+                  f"image open spring animation scales/fades over {open_frames} frames "
+                  f"(intermediate widths {early[:4]} -> settled {final_w}; samples={samples[:8]})")
+            rc = run.close()
+            check(rc == 0, f"open-animation run clean exit {rc}")
         finally:
             if run and run.proc.poll() is None:
                 run.proc.kill()

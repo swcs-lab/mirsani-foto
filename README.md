@@ -18,6 +18,12 @@ requested.
   click-through (`WM_NCHITTEST` → `HTTRANSPARENT`); image/caption/controls remain interactive.
 - **Centered fit image** with safe area reserving top margin and bottom caption/filmstrip/
   toolbar slots.
+- **Spring image-open animation**: when an image first appears (startup, Open/drag-drop,
+  navigation, cache hit), it unfolds with a 480 ms iOS-style spring: scale from 86% to 100%
+  with a soft ~1.7% underdamped overshoot, a 12 px upward glide that settles with a tiny
+  counter-bounce, and an ease-out cubic opacity fade over the first ~216 ms. Preview→full
+  replacement continues the same spring without restarting it; slideshow transitions keep
+  their own motion. Timer-driven at 16 ms with `open_anim_start` / `open_anim_end frames=N`.
 - **Smooth caption** `"Welcome to mirsani foto"` with the 20 px shutter logo mark beside the
   text, and smooth `1:1` label rendered at runtime with OS GDI system fonts (Segoe UI/Arial,
   grayscale antialiasing; no TTF parsing/bundled fonts) and cached masks; built-in 5×7 bitmap
@@ -141,7 +147,7 @@ Build after `cargo build --release`:
 
 ```powershell
 & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' installer\mirsani_foto.iss
-# -> dist\mirsani-foto-setup-0.1.1.exe
+# -> dist\mirsani-foto-setup-0.1.2.exe
 ```
 
 The per-user installer (`PrivilegesRequired=lowest`) installs `mirsani_foto.exe` under
@@ -163,7 +169,7 @@ shortcut **mirsani foto - set as default**.
 Silent install/uninstall (for testing or deployment):
 
 ```powershell
-dist\mirsani-foto-setup-0.1.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+dist\mirsani-foto-setup-0.1.2.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 # uninstall via Settings > Apps or <install-dir>\unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 ```
 
@@ -186,8 +192,8 @@ is unavailable the build continues without the embedded executable icon resource
 
 ## Verification summary (see [VERIFICATION.md](VERIFICATION.md) and `evidence/`)
 
-- `cargo test --release --lib`: **124 passed, 0 failed, 1 ignored** (only-four-button iOS 18
-  monochrome toolbar geometry/styles/icons, smooth animated zoom, GDI smooth text,
+- `cargo test --release --lib`: **125 passed, 0 failed, 1 ignored** (spring image-open curve,
+  only-four-button iOS 18 monochrome toolbar geometry/styles/icons, smooth animated zoom, GDI smooth text,
   transitions, monitor logic, settings/favorites, dirty CPU/layered paths, async
   uploads/tiles/byte-LRU/VRAM clamp, TDR classification + simulated faults, DComp tests,
   catch-unwind release test, decode-worker protocol, ICC/preview/decoders).
@@ -196,23 +202,23 @@ is unavailable the build continues without the embedded executable icon resource
   presentation, async tile upload hold/poll/recompose, mips/tiles + anisotropic sampling,
   crossfade opacity, render/poll device-removal fault injection → CPU fallback, layered-only
   GPU fallback).
-- `tools/verify_integration.py`: **77 passed, 0 failed** (branded `mirsani foto` title +
-  `WM_GETICON` small/big icon handles, DComp presentation check, simulated monitor hot-unplug,
-  decoder child-process abort isolation for full + preview workers, smooth zoom trace).
-- `tools/verify_visual.py`: **65 passed, 0 failed** (only-four-button iOS 18 monochrome
-  toolbar geometry/colors verified; 1:1/rotate-left/play/rotate-right clicks via posted and
-  real OS mouse input; shutter logo + caption pixels in real screenshots; real DComp
-  transparency over the teal background window; real wheel zoom captured mid-animation widths
-  `1136 → 1305 → 1380 → 1406 → 1417 → 1420` over 12 frames).
+- `tools/verify_integration.py`: **78 passed, 0 failed** (branded `mirsani foto` title +
+  `WM_GETICON` small/big icon handles, spring open animation 20 frames, DComp presentation
+  check, simulated monitor hot-unplug, decoder child-process abort isolation for full + preview
+  workers, smooth zoom trace).
+- `tools/verify_visual.py`: **67 passed, 0 failed** (spring open animation live samples
+  `1000 → 1096 → 1152 → 1154 → 1150 → 1146 → 1140 → 1136` px width over 16 frames showing
+  scale-in + overshoot + settle; only-four-button iOS 18 monochrome toolbar clicks; shutter
+  logo + caption pixels; real DComp transparency; real OS wheel/drag/1:1 clicks).
 - Decoder fuzz: **113,680 mutation cases + 6,702 preview cases across campaigns, 0 aborts**
   (`evidence/fuzz_campaign.md`, `evidence/fuzz_campaign_post_fix.md`; latest re-run under
   panic-unwind = 21,080 + 1,254 preview, plus `abort()` isolation tests in integration).
-- Warm startup medians (this host, latest integration run): **GPU ~94.3 ms idle / ~7.9 ms
-  first paint / ~74.9 ms GPU ready / ~150.3 ms image shown**; **CPU ~42.2 ms idle / ~7.7 ms
-  first paint / ~69.4 ms image shown**. Original reference warm window+idle ~124–127 ms.
-- Noisy 12 MP preview-first (latest runs): preview shown ~168–191 ms, full ~260–315 ms;
+- Warm startup medians (this host, latest integration run): **GPU ~97.0 ms idle / ~8.0 ms
+  first paint / ~79.0 ms GPU ready / ~157.3 ms image shown**; **CPU ~42.9 ms idle / ~7.5 ms
+  first paint / ~70.1 ms image shown**. Original reference warm window+idle ~124–127 ms.
+- Noisy 12 MP preview-first (latest runs): preview shown ~182–266 ms, full ~266–397 ms;
   EXIF upright and ICC 128→188 verified visually.
-- Inno Setup installer built (`dist\mirsani-foto-setup-0.1.1.exe`, ~2.46 MB, app version 0.1.1) and
+- Inno Setup installer built (`dist\mirsani-foto-setup-0.1.2.exe`, ~2.46 MB, app version 0.1.2) and
   silent-install/uninstall tested: installs the app, writes HKCU Default Apps capabilities +
   ProgID + `Applications\mirsani_foto.exe` + `OpenWithProgids` + Start Menu shortcuts, and
   removes only its own registry values on uninstall while preserving other apps' entries

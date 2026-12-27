@@ -1,26 +1,26 @@
 [
   {
-    "idle_ms": 93.4,
-    "window_ms": 93.7,
-    "first_paint_ms": 7.9,
-    "gpu_ready_ms": 74.9,
-    "image_displayed_ms": 150.3,
-    "image_full_ms": 150.2
+    "idle_ms": 97.0,
+    "window_ms": 97.3,
+    "first_paint_ms": 7.5,
+    "gpu_ready_ms": 79.0,
+    "image_displayed_ms": 157.3,
+    "image_full_ms": 157.2
   },
   {
-    "idle_ms": 94.3,
-    "window_ms": 94.6,
-    "first_paint_ms": 7.8,
-    "gpu_ready_ms": 74.0,
-    "image_displayed_ms": 159.0,
-    "image_full_ms": 158.9
+    "idle_ms": 94.6,
+    "window_ms": 95.0,
+    "first_paint_ms": 8.6,
+    "gpu_ready_ms": 75.6,
+    "image_displayed_ms": 161.9,
+    "image_full_ms": 161.8
   },
   {
-    "idle_ms": 96.7,
-    "window_ms": 97.0,
-    "first_paint_ms": 8.1,
-    "gpu_ready_ms": 78.1,
-    "image_displayed_ms": 149.1,
-    "image_full_ms": 149.0
+    "idle_ms": 98.9,
+    "window_ms": 99.3,
+    "first_paint_ms": 8.0,
+    "gpu_ready_ms": 79.7,
+    "image_displayed_ms": 154.5,
+    "image_full_ms": 154.4
   }
 ]

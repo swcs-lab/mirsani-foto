@@ -1,5 +1,5 @@
 {
-  "passed": 65,
+  "passed": 67,
   "failed": 0,
   "results": [
     {
@@ -80,7 +80,7 @@
     },
     {
       "ok": true,
-      "msg": "1:1 button runs eased animation over 14 frames"
+      "msg": "1:1 button runs eased animation over 15 frames"
     },
     {
       "ok": true,
@@ -132,7 +132,7 @@
     },
     {
       "ok": true,
-      "msg": "real wheel zoom animates smoothly over 12 frames (width 1136 -> intermediates [1305, 1380, 1406] -> 1420; samples=[(28, 1136), (61, 1136), (109, 1305), (142, 1380), (176, 1406), (275, 1417)])"
+      "msg": "real wheel zoom animates smoothly over 15 frames (width 1136 -> intermediates [1241, 1321, 1371, 1401] -> 1420; samples=[(33, 1136), (65, 1241), (100, 1321), (131, 1371), (164, 1401), (198, 1415), (236, 1420)])"
     },
     {
       "ok": true,
@@ -149,6 +149,14 @@
     {
       "ok": true,
       "msg": "real OS mouse input run clean exit 0"
+    },
+    {
+      "ok": true,
+      "msg": "image open spring animation scales/fades over 16 frames (intermediate widths [1000, 1096] -> settled 1136; samples=[(115, 1000), (182, 1096), (223, 1152), (255, 1154), (288, 1150), (322, 1146), (357, 1140), (388, 1136)])"
+    },
+    {
+      "ok": true,
+      "msg": "open-animation run clean exit 0"
     },
     {
       "ok": true,
@@ -232,7 +240,7 @@
     },
     {
       "ok": true,
-      "msg": "noisy 12MP GPU: preview shown at 190.5 ms, full at 314.7 ms"
+      "msg": "noisy 12MP GPU: preview shown at 265.8 ms, full at 396.6 ms"
     },
     {
       "ok": true,
@@ -248,7 +256,7 @@
     },
     {
       "ok": true,
-      "msg": "noisy 12MP CPU: preview shown at 188.0 ms, full at 295.7 ms"
+      "msg": "noisy 12MP CPU: preview shown at 228.3 ms, full at 337.3 ms"
     },
     {
       "ok": true,

@@ -1,5 +1,5 @@
 {
-  "passed": 77,
+  "passed": 78,
   "failed": 0,
   "results": [
     {
@@ -8,7 +8,7 @@
     },
     {
       "ok": true,
-      "msg": "window has branded shutter icon handles (small=101452987, big=372247143)"
+      "msg": "window has branded shutter icon handles (small=1529612955, big=665912061)"
     },
     {
       "ok": true,
@@ -21,6 +21,10 @@
     {
       "ok": true,
       "msg": "baseline JPEG full decode displayed"
+    },
+    {
+      "ok": true,
+      "msg": "image opening spring animation runs over 20 frames (480 ms)"
     },
     {
       "ok": true,
@@ -48,7 +52,7 @@
     },
     {
       "ok": true,
-      "msg": "slideshow crossfade transition ran for 430.7 ms"
+      "msg": "slideshow crossfade transition ran for 430.4 ms"
     },
     {
       "ok": true,
@@ -72,7 +76,7 @@
     },
     {
       "ok": true,
-      "msg": "format sample_rgb.tiff displayed (image_full_displayed backend=CPU at 61.7 ms internal)"
+      "msg": "format sample_rgb.tiff displayed (image_full_displayed backend=CPU at 65.7 ms internal)"
     },
     {
       "ok": true,
@@ -80,7 +84,7 @@
     },
     {
       "ok": true,
-      "msg": "format sample_24.bmp displayed (image_full_displayed backend=CPU at 71.4 ms internal)"
+      "msg": "format sample_24.bmp displayed (image_full_displayed backend=CPU at 72.2 ms internal)"
     },
     {
       "ok": true,
@@ -88,7 +92,7 @@
     },
     {
       "ok": true,
-      "msg": "format sample_progressive.jpg displayed (image_full_displayed backend=CPU at 73.1 ms internal)"
+      "msg": "format sample_progressive.jpg displayed (image_full_displayed backend=CPU at 75.8 ms internal)"
     },
     {
       "ok": true,
@@ -96,7 +100,7 @@
     },
     {
       "ok": true,
-      "msg": "format sample_orient6.jpg displayed (image_full_displayed backend=CPU at 61.0 ms internal)"
+      "msg": "format sample_orient6.jpg displayed (image_full_displayed backend=CPU at 68.8 ms internal)"
     },
     {
       "ok": true,
@@ -168,7 +172,7 @@
     },
     {
       "ok": true,
-      "msg": "live SlideLeft slideshow transition ran for 452.5 ms"
+      "msg": "live SlideLeft slideshow transition ran for 440.2 ms"
     },
     {
       "ok": true,
@@ -224,7 +228,7 @@
     },
     {
       "ok": true,
-      "msg": "open-file dialog is created (hwnd=10420256)"
+      "msg": "open-file dialog is created (hwnd=14289352)"
     },
     {
       "ok": true,
@@ -280,7 +284,7 @@
     },
     {
       "ok": true,
-      "msg": "noisy 12MP preview-first (GPU): preview 168.0 ms, full 276.1 ms (request 21.8)"
+      "msg": "noisy 12MP preview-first (GPU): preview 188.8 ms, full 302.3 ms (request 20.2)"
     },
     {
       "ok": true,
@@ -288,7 +292,7 @@
     },
     {
       "ok": true,
-      "msg": "noisy 12MP preview-first (CPU): preview 168.8 ms, full 259.5 ms (request 21.0)"
+      "msg": "noisy 12MP preview-first (CPU): preview 181.5 ms, full 265.5 ms (request 21.1)"
     },
     {
       "ok": true,
@@ -296,19 +300,19 @@
     },
     {
       "ok": true,
-      "msg": "GPU warm window+idle median 94.3 ms < 300 ms"
+      "msg": "GPU warm window+idle median 97.0 ms < 300 ms"
     },
     {
       "ok": true,
-      "msg": "GPU image displayed internal median 150.3 ms < 500 ms"
+      "msg": "GPU image displayed internal median 157.3 ms < 500 ms"
     },
     {
       "ok": true,
-      "msg": "CPU warm window+idle median 42.2 ms < 300 ms"
+      "msg": "CPU warm window+idle median 42.9 ms < 300 ms"
     },
     {
       "ok": true,
-      "msg": "CPU image displayed internal median 69.4 ms < 500 ms"
+      "msg": "CPU image displayed internal median 70.1 ms < 500 ms"
     }
   ]
 }

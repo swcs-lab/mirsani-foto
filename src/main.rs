@@ -248,6 +248,8 @@ struct AppState {
     transition_prev: Option<TransitionPrev>,
     transition_start: Option<Instant>,
     transition_kind: TransitionKind,
+    open_anim_start: Option<Instant>,
+    open_anim_frames: u32,
     image_error: Option<String>,
     pending_full: Option<(u64, PathBuf)>,
     settings: Settings,
@@ -316,6 +318,8 @@ impl AppState {
             transition_prev: None,
             transition_start: None,
             transition_kind: TransitionKind::Crossfade,
+            open_anim_start: None,
+            open_anim_frames: 0,
             image_error: None,
             pending_full: None,
             settings,
@@ -462,7 +466,7 @@ impl AppState {
             overlays.push(layer);
         }
         let cur_base = self.current.as_ref().map(|d| self.display_transform(d));
-        let (current_transform, current_opacity, previous_transform) = match (
+        let (mut current_transform, mut current_opacity, previous_transform) = match (
             &self.current,
             &self.transition_prev,
             self.transition_start,
@@ -487,6 +491,20 @@ impl AppState {
             ),
             _ => (cur_base, 1.0, None),
         };
+        // Spring "haptic" open: scale up from 86% with a soft overshoot, short
+        // upward glide, and quick ease-out opacity fade. Not combined with the
+        // slideshow transition (which has its own transform/opacity treatment).
+        if self.transition_start.is_none() {
+            if let (Some(start), Some(transform)) =
+                (self.open_anim_start, current_transform.as_mut())
+            {
+                let pose =
+                    transition::open_animation(start.elapsed().as_secs_f32() * 1000.0);
+                transform.scale *= pose.scale;
+                transform.pan[1] += pose.offset_y;
+                current_opacity *= pose.opacity;
+            }
+        }
         let outcome = {
             let current_image = self.current.as_ref().map(|d| ImageDraw {
                 image: &d.buffer,
@@ -751,7 +769,9 @@ impl AppState {
     }
 
     fn ensure_anim_state(&mut self) {
-        let active = self.transition_prev.is_some() && self.current.is_some();
+        let transition_active = self.transition_prev.is_some() && self.current.is_some();
+        let open_active = self.open_anim_start.is_some() && self.current.is_some();
+        let active = transition_active || open_active;
         if active && !self.anim_timer_active {
             unsafe {
                 let _ = SetTimer(Some(self.hwnd), TIMER_ANIM, ANIM_MS, None);
@@ -845,6 +865,8 @@ impl AppState {
         self.pending_full = None;
         self.transition_prev = None;
         self.transition_start = None;
+        self.open_anim_start = None;
+        self.open_anim_frames = 0;
         self.ensure_anim_state();
         self.pipeline.cancel_pending();
         self.thumbs.pending.clear();
@@ -901,6 +923,11 @@ impl AppState {
                 self.transition_kind.name()
             ));
         }
+        if first_visible && self.transition_start.is_none() {
+            self.open_anim_start = Some(Instant::now());
+            self.open_anim_frames = 0;
+            self.trace.mark("open_anim_start");
+        }
         if let Some(path) = self.viewer.current_path().map(|p| p.to_path_buf()) {
             self.favorite = self.settings.is_favorite(&path);
             self.trace.mark(&format!("favorite_restored={}", self.favorite));
@@ -945,6 +972,8 @@ impl AppState {
         };
         if changed.is_some() {
             self.stop_zoom_timer();
+            self.open_anim_start = None;
+            self.open_anim_frames = 0;
             self.transition_prev = captured_prev;
             self.transition_start = None;
             self.ensure_anim_state();
@@ -1474,6 +1503,7 @@ impl AppState {
                         }
                     }
                     TIMER_ANIM => {
+                        let mut need_redraw = false;
                         if let Some(start) = self.transition_start {
                             if start.elapsed().as_secs_f32() * 1000.0 >= TRANSITION_MS
                                 || self.current.is_none()
@@ -1488,13 +1518,33 @@ impl AppState {
                                     self.transition_prev = None;
                                     self.transition_start = None;
                                 }
-                                self.ensure_anim_state();
-                                self.redraw();
+                                need_redraw = true;
                             } else {
-                                self.redraw();
+                                need_redraw = true;
                             }
-                        } else {
-                            self.ensure_anim_state();
+                        }
+                        if let Some(start) = self.open_anim_start {
+                            if self.current.is_none() {
+                                self.open_anim_start = None;
+                                self.open_anim_frames = 0;
+                            } else if start.elapsed().as_secs_f32() * 1000.0
+                                >= transition::OPEN_ANIMATION_MS
+                            {
+                                self.open_anim_frames += 1;
+                                self.trace.mark(&format!(
+                                    "open_anim_end frames={}",
+                                    self.open_anim_frames
+                                ));
+                                self.open_anim_start = None;
+                                need_redraw = true;
+                            } else {
+                                self.open_anim_frames += 1;
+                                need_redraw = true;
+                            }
+                        }
+                        self.ensure_anim_state();
+                        if need_redraw {
+                            self.redraw();
                         }
                     }
                     TIMER_PRESENT => self.poll_present(),
