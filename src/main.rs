@@ -47,6 +47,8 @@ const POLL_MS: u32 = 10;
 const ANIM_MS: u32 = 16;
 const PRESENT_POLL_MS: u32 = 1;
 const TRANSITION_MS: f32 = 420.0;
+/// Alpha of the dark fullscreen backdrop that dims the desktop behind the photo.
+const DIM_BACKDROP_ALPHA: u8 = 150;
 type DirtyRect = (i32, i32, u32, u32);
 
 // Numeric Win32 constants that are stable across SDKs and avoid extra imports.
@@ -260,6 +262,8 @@ struct AppState {
     favorite: bool,
     bar_hover: Option<Action>,
     bar_pressed: Option<Action>,
+    close_hover: bool,
+    close_pressed: bool,
     filmstrip_visible: bool,
     dragging: bool,
     drag_last: (i32, i32),
@@ -332,6 +336,8 @@ impl AppState {
             favorite: false,
             bar_hover: None,
             bar_pressed: None,
+            close_hover: false,
+            close_pressed: false,
             filmstrip_visible: false,
             dragging: false,
             drag_last: (0, 0),
@@ -386,6 +392,11 @@ impl AppState {
         let x = (self.width as i32 - bw) / 2 - 8;
         let y = self.height as i32 - bh - ui::TOOLBAR_BOTTOM_MARGIN as i32 - 8;
         Self::clip_dirty(x, y, bw + 16, bh + 16)
+    }
+
+    fn close_dirty(&self) -> Option<DirtyRect> {
+        let (x, y, w, h) = ui::close_button_rect(self.width, self.height)?;
+        Self::clip_dirty(x - 6, y - 6, w as i32 + 12, h as i32 + 12)
     }
 
     fn filmstrip_dirty(&self) -> Option<DirtyRect> {
@@ -465,6 +476,15 @@ impl AppState {
         ) {
             overlays.push(layer);
         }
+        if let Some(layer) = ui::render_close_button(
+            self.width,
+            self.height,
+            self.close_hover,
+            self.close_pressed,
+            1.0,
+        ) {
+            overlays.push(layer);
+        }
         let cur_base = self.current.as_ref().map(|d| self.display_transform(d));
         let (mut current_transform, mut current_opacity, previous_transform) = match (
             &self.current,
@@ -523,7 +543,7 @@ impl AppState {
             let frame = Frame {
                 width: self.width.max(1),
                 height: self.height.max(1),
-                background: [0, 0, 0, 0],
+                background: [0, 0, 0, DIM_BACKDROP_ALPHA],
                 image: current_image,
                 previous: previous_image,
                 overlays: &overlays,
@@ -573,10 +593,18 @@ impl AppState {
         self.render_now(dirty);
     }
 
-    fn redraw_filmstrip_or_bar(&mut self, bar_changed: bool, film_changed: bool) {
+    fn redraw_filmstrip_or_bar(
+        &mut self,
+        bar_changed: bool,
+        film_changed: bool,
+        close_changed: bool,
+    ) {
         let mut dirty = None;
         if bar_changed {
             dirty = Self::union_dirty(dirty, self.toolbar_dirty());
+        }
+        if close_changed {
+            dirty = Self::union_dirty(dirty, self.close_dirty());
         }
         if film_changed && self.filmstrip_visible {
             dirty = Self::union_dirty(dirty, self.filmstrip_dirty());
@@ -1321,14 +1349,8 @@ impl AppState {
         }
     }
 
-    fn point_in_content(&self, cx: i32, cy: i32) -> bool {
-        if ui::hit_test(self.width, self.height, cx, cy).is_some() {
-            return true;
-        }
-        // Bottom caption/toolbar/filmstrip band is interactive so it stays opaque to mouse events.
-        if cy >= self.height as i32 - 170 {
-            return true;
-        }
+    /// True when the client-space point lies over the displayed image.
+    fn point_in_image(&self, cx: i32, cy: i32) -> bool {
         if let Some(d) = &self.current {
             let t = self.viewer.transform();
             let cx0 = self.width as f32 / 2.0 + t.pan[0];
@@ -1353,6 +1375,12 @@ impl AppState {
             }
         }
         false
+    }
+
+    fn point_in_content(&self, _cx: i32, _cy: i32) -> bool {
+        // The dark dim backdrop covers the whole window and is interactive so
+        // clicks outside the image reach the viewer (to leave fullscreen).
+        true
     }
 
     fn update_filmstrip_visibility(&mut self, x: i32, y: i32) -> bool {
@@ -1567,24 +1595,48 @@ impl AppState {
                     return LRESULT(0);
                 }
                 let mut bar_changed = false;
-                let hover = ui::hit_test(self.width, self.height, x, y);
+                let close_hover = ui::close_button_hit(self.width, self.height, x, y);
+                let mut close_changed = false;
+                if close_hover != self.close_hover {
+                    self.close_hover = close_hover;
+                    close_changed = true;
+                }
+                let hover = if close_hover {
+                    None
+                } else {
+                    ui::hit_test(self.width, self.height, x, y)
+                };
                 if hover != self.bar_hover {
                     self.bar_hover = hover;
                     bar_changed = true;
                 }
                 let film_changed = self.update_filmstrip_visibility(x, y);
-                if bar_changed || film_changed {
-                    self.redraw_filmstrip_or_bar(bar_changed, film_changed);
+                if bar_changed || film_changed || close_changed {
+                    self.redraw_filmstrip_or_bar(bar_changed, film_changed, close_changed);
                 }
                 LRESULT(0)
             }
             WM_LBUTTONDOWN => {
                 let (x, y) = lparam_xy(lparam);
+                if ui::close_button_hit(self.width, self.height, x, y) {
+                    self.close_pressed = true;
+                    self.close_hover = true;
+                    self.redraw_dirty(self.close_dirty());
+                    return LRESULT(0);
+                }
                 if let Some(action) = ui::hit_test(self.width, self.height, x, y) {
                     self.bar_pressed = Some(action);
                     self.bar_hover = Some(action);
                     self.redraw_bar();
-                } else if self.point_in_content(x, y) && y < self.height as i32 - 170 {
+                } else if self.fullscreen
+                    && self.current.is_some()
+                    && !self.point_in_image(x, y)
+                    && y < self.height as i32 - 170
+                {
+                    // Clicking the dimmed area outside the photo leaves fullscreen.
+                    self.toggle_window_mode();
+                    return LRESULT(0);
+                } else if self.point_in_image(x, y) && y < self.height as i32 - 170 {
                     self.dragging = true;
                     self.drag_last = (x, y);
                     let _ = SetCapture(self.hwnd);
@@ -1594,6 +1646,17 @@ impl AppState {
             }
             WM_LBUTTONUP => {
                 let (x, y) = lparam_xy(lparam);
+                if self.close_pressed {
+                    self.close_pressed = false;
+                    let over = ui::close_button_hit(self.width, self.height, x, y);
+                    self.close_hover = over;
+                    if over {
+                        let _ = DestroyWindow(self.hwnd);
+                    } else {
+                        self.redraw_dirty(self.close_dirty());
+                    }
+                    return LRESULT(0);
+                }
                 if let Some(action) = self.bar_pressed.take() {
                     self.bar_hover = ui::hit_test(self.width, self.height, x, y);
                     self.handle_action(action);
@@ -1612,7 +1675,8 @@ impl AppState {
                 let (x, y) = lparam_xy(lparam);
                 self.dragging = false;
                 if ui::hit_test(self.width, self.height, x, y).is_none()
-                    && self.point_in_content(x, y)
+                    && !ui::close_button_hit(self.width, self.height, x, y)
+                    && self.point_in_image(x, y)
                     && y < self.height as i32 - 170
                 {
                     if self.viewer.is_fit() {

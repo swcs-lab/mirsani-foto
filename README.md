@@ -13,11 +13,17 @@ requested.
 ## UI and behavior
 
 - **Borderless fullscreen layered overlay** by default on the monitor under the cursor
-  (monitor work area, per-monitor DPI aware) with transparent desktop show-through.
-  `--windowed` starts centered windowed; `F11` toggles. Transparent desktop areas are
-  click-through (`WM_NCHITTEST` → `HTTRANSPARENT`); image/caption/controls remain interactive.
+  (monitor work area, per-monitor DPI aware) with a **dark dim backdrop** (premultiplied black
+  at 59% alpha, alpha 150/255) over the desktop, so the desktop stays visible but dimmed like
+  the reference viewer; the CPU first frame already dims the screen before the photo springs
+  in. `--windowed` starts centered windowed; `F11` toggles. The dim backdrop is interactive
+  (`WM_NCHITTEST` → `HTCLIENT` across the window): clicking the dim area outside the image
+  while fullscreen leaves fullscreen into the centered windowed layout (`F11` returns).
 - **Centered fit image** with safe area reserving top margin and bottom caption/filmstrip/
   toolbar slots.
+- **Top-right close button**: a 44 px iOS 18 monochrome glass circle with a white X at the
+  top-right corner (18 px margin) with hover/press states; clicking it closes the viewer
+  cleanly (Esc and the context-menu Exit still work too).
 - **Spring image-open animation**: when an image first appears (startup, Open/drag-drop,
   navigation, cache hit), it unfolds with a 480 ms iOS-style spring: scale from 86% to 100%
   with a soft ~1.7% underdamped overshoot, a 12 px upward glide that settles with a tiny
@@ -54,7 +60,7 @@ requested.
 ## Engine features
 
 - **GPU by default (DirectComposition primary), CPU fallback**: CPU paints the first frame
-  (transparent desktop + caption/toolbar) immediately, then D3D11 takes over. The primary GPU
+  (dimmed translucent desktop + caption/toolbar/close) immediately, then D3D11 takes over. The primary GPU
   presentation is a **DirectComposition** DXGI composition swapchain (premultiplied BGRA
   `FLIP_SEQUENTIAL` alpha, `WS_EX_NOREDIRECTIONBITMAP`; the layered flag is hidden/revealed
   across the style switch so DWM keeps compositing transparent pixels over the desktop).
@@ -131,6 +137,8 @@ requested.
 | `T` / Menu → Cycle Transition | Cycle Crossfade → SlideLeft → ZoomFade |
 | Left-drag image | Pan when zoomed |
 | Double-click image | Toggle fit ↔ 1:1 |
+| Click dim area outside image (fullscreen) | Leave fullscreen → centered windowed mode |
+| Top-right X button | Close viewer |
 | Ctrl+O / `F` or Ctrl+F | Open dialog / toggle Favorite |
 | F11 / Enter | Toggle fullscreen overlay / windowed |
 | Right-click | Context menu (Open, Fullscreen/Windowed, Cycle Transition, Exit) |
@@ -147,7 +155,7 @@ Build after `cargo build --release`:
 
 ```powershell
 & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' installer\mirsani_foto.iss
-# -> dist\mirsani-foto-setup-0.1.2.exe
+# -> dist\mirsani-foto-setup-0.1.3.exe
 ```
 
 The per-user installer (`PrivilegesRequired=lowest`) installs `mirsani_foto.exe` under
@@ -169,7 +177,7 @@ shortcut **mirsani foto - set as default**.
 Silent install/uninstall (for testing or deployment):
 
 ```powershell
-dist\mirsani-foto-setup-0.1.2.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+dist\mirsani-foto-setup-0.1.3.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 # uninstall via Settings > Apps or <install-dir>\unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 ```
 
@@ -192,7 +200,8 @@ is unavailable the build continues without the embedded executable icon resource
 
 ## Verification summary (see [VERIFICATION.md](VERIFICATION.md) and `evidence/`)
 
-- `cargo test --release --lib`: **125 passed, 0 failed, 1 ignored** (spring image-open curve,
+- `cargo test --release --lib`: **126 passed, 0 failed, 1 ignored** (dim backdrop + close button
+  hit/render, spring image-open curve,
   only-four-button iOS 18 monochrome toolbar geometry/styles/icons, smooth animated zoom, GDI smooth text,
   transitions, monitor logic, settings/favorites, dirty CPU/layered paths, async
   uploads/tiles/byte-LRU/VRAM clamp, TDR classification + simulated faults, DComp tests,
@@ -202,23 +211,25 @@ is unavailable the build continues without the embedded executable icon resource
   presentation, async tile upload hold/poll/recompose, mips/tiles + anisotropic sampling,
   crossfade opacity, render/poll device-removal fault injection → CPU fallback, layered-only
   GPU fallback).
-- `tools/verify_integration.py`: **78 passed, 0 failed** (branded `mirsani foto` title +
+- `tools/verify_integration.py`: **80 passed, 0 failed** (outside-image click leaves fullscreen + F11 restore,
+  branded `mirsani foto` title +
   `WM_GETICON` small/big icon handles, spring open animation 20 frames, DComp presentation
   check, simulated monitor hot-unplug, decoder child-process abort isolation for full + preview
   workers, smooth zoom trace).
-- `tools/verify_visual.py`: **67 passed, 0 failed** (spring open animation live samples
-  `1000 → 1096 → 1152 → 1154 → 1150 → 1146 → 1140 → 1136` px width over 16 frames showing
-  scale-in + overshoot + settle; only-four-button iOS 18 monochrome toolbar clicks; shutter
-  logo + caption pixels; real DComp transparency; real OS wheel/drag/1:1 clicks).
+- `tools/verify_visual.py`: **71 passed, 0 failed** (dim backdrop color (5,73,41) over teal
+  desktop, top-right close button visible + real OS click closes cleanly, real OS click
+  outside image leaves fullscreen to centered windowed, F11 returns; spring open live samples
+  `998 → 1044 → 1094 → 1132 → 1152 → 1146 → 1142 → 1136` px width over 17 frames; toolbar
+  clicks; shutter logo + caption; real DComp; real OS wheel/drag/1:1 clicks).
 - Decoder fuzz: **113,680 mutation cases + 6,702 preview cases across campaigns, 0 aborts**
   (`evidence/fuzz_campaign.md`, `evidence/fuzz_campaign_post_fix.md`; latest re-run under
   panic-unwind = 21,080 + 1,254 preview, plus `abort()` isolation tests in integration).
-- Warm startup medians (this host, latest integration run): **GPU ~97.0 ms idle / ~8.0 ms
-  first paint / ~79.0 ms GPU ready / ~157.3 ms image shown**; **CPU ~42.9 ms idle / ~7.5 ms
-  first paint / ~70.1 ms image shown**. Original reference warm window+idle ~124–127 ms.
-- Noisy 12 MP preview-first (latest runs): preview shown ~182–266 ms, full ~266–397 ms;
+- Warm startup medians (this host, latest integration run): **GPU ~97.9 ms idle / ~7.8 ms
+  first paint / ~79.3 ms GPU ready / ~181.1 ms image shown**; **CPU ~40.6 ms idle / ~7.5 ms
+  first paint / ~70.3 ms image shown**. Original reference warm window+idle ~124–127 ms.
+- Noisy 12 MP preview-first (latest runs): preview shown ~165–238 ms, full ~273–335 ms;
   EXIF upright and ICC 128→188 verified visually.
-- Inno Setup installer built (`dist\mirsani-foto-setup-0.1.2.exe`, ~2.46 MB, app version 0.1.2) and
+- Inno Setup installer built (`dist\mirsani-foto-setup-0.1.3.exe`, ~2.46 MB, app version 0.1.3) and
   silent-install/uninstall tested: installs the app, writes HKCU Default Apps capabilities +
   ProgID + `Applications\mirsani_foto.exe` + `OpenWithProgids` + Start Menu shortcuts, and
   removes only its own registry values on uninstall while preserving other apps' entries

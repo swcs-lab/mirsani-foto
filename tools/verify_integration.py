@@ -338,6 +338,20 @@ def main():
         check(run.proc.poll() is None and get_rect(hwnd) == wa,
               "WM_DISPLAYCHANGE/WM_DPICHANGED work-area handler keeps fullscreen rect cleanly")
 
+        # Clicking the dim backdrop outside the image leaves fullscreen (windowed), F11 restores.
+        before = len(run.events())
+        click_client(hwnd, 60, 300)
+        run.wait_event(lambda s: s == "window_windowed", after_count=before)
+        time.sleep(0.2)
+        r_out = get_rect(hwnd)
+        check(r_out != wa and (r_out[2] - r_out[0]) < (wa[2] - wa[0]),
+              f"click outside image leaves fullscreen to centered windowed mode (rect={r_out})")
+        before = len(run.events())
+        run.key(VK_F11)
+        run.wait_event(lambda s: s == "window_fullscreen", after_count=before)
+        time.sleep(0.2)
+        check(get_rect(hwnd) == wa, f"F11 restores fullscreen after outside-image click (rect={get_rect(hwnd)})")
+
         # slideshow auto-advance + crossfade transition
         before_count = len(run.events())
         cur_idx = sorted_files.index(baseline.name)

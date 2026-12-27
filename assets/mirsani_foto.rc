@@ -1,8 +1,8 @@
 1 ICON "assets/mirsani_foto.ico"
 
 1 VERSIONINFO
-FILEVERSION 0,1,2,0
-PRODUCTVERSION 0,1,2,0
+FILEVERSION 0,1,3,0
+PRODUCTVERSION 0,1,3,0
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
@@ -10,11 +10,11 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "mirsani foto"
       VALUE "FileDescription", "mirsani foto - photo viewer"
-      VALUE "FileVersion", "0.1.2"
+      VALUE "FileVersion", "0.1.3"
       VALUE "InternalName", "mirsani_foto"
       VALUE "OriginalFilename", "mirsani_foto.exe"
       VALUE "ProductName", "mirsani foto"
-      VALUE "ProductVersion", "0.1.2"
+      VALUE "ProductVersion", "0.1.3"
     END
   END
   BLOCK "VarFileInfo"

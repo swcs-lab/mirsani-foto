@@ -1,5 +1,5 @@
 {
-  "passed": 67,
+  "passed": 71,
   "failed": 0,
   "results": [
     {
@@ -12,7 +12,7 @@
     },
     {
       "ok": true,
-      "msg": "transparent background shows desktop window colour (13, 177, 99) at [(10, 10), (1910, 120), (960, 8)]"
+      "msg": "dim backdrop shows darkened desktop window colour (5, 73, 41) at [(10, 10), (1910, 120), (960, 8)]"
     },
     {
       "ok": true,
@@ -48,15 +48,19 @@
     },
     {
       "ok": true,
-      "msg": "caption text pixels visible near bottom (470 bright pixels)"
+      "msg": "caption text pixels visible near bottom (449 bright pixels)"
     },
     {
       "ok": true,
-      "msg": "shutter brand logo visible in caption next to mirsani foto (76 orange/red/purple pixels)"
+      "msg": "shutter brand logo visible in caption next to mirsani foto (94 orange/red/purple pixels)"
     },
     {
       "ok": true,
-      "msg": "compact monochrome toolbar drawn with dark circles and white icons (bright=344, dark=11690)"
+      "msg": "close button visible in top-right corner of screen (88 bright X pixels)"
+    },
+    {
+      "ok": true,
+      "msg": "compact monochrome toolbar drawn with dark circles and white icons (bright=344, dark=12522)"
     },
     {
       "ok": true,
@@ -64,11 +68,11 @@
     },
     {
       "ok": true,
-      "msg": "monochrome capsule gap stays dark/neutral (23, 55, 39)"
+      "msg": "monochrome capsule gap stays dark/neutral (21, 35, 28)"
     },
     {
       "ok": true,
-      "msg": "hover filmstrip appears above toolbar (20156 changed pixels in filmstrip slot)"
+      "msg": "hover filmstrip appears above toolbar (20148 changed pixels in filmstrip slot)"
     },
     {
       "ok": true,
@@ -80,11 +84,11 @@
     },
     {
       "ok": true,
-      "msg": "1:1 button runs eased animation over 15 frames"
+      "msg": "1:1 button runs eased animation over 14 frames"
     },
     {
       "ok": true,
-      "msg": "1:1 button shows actual-size image (bbox=(800, 350, 1119, 589), mean diff 53.1)"
+      "msg": "1:1 button shows actual-size image (bbox=(800, 350, 1119, 589), mean diff 52.0)"
     },
     {
       "ok": true,
@@ -92,7 +96,7 @@
     },
     {
       "ok": true,
-      "msg": "mouse wheel zooms image (mean diff 15.9)"
+      "msg": "mouse wheel zooms image (mean diff 15.6)"
     },
     {
       "ok": true,
@@ -100,7 +104,7 @@
     },
     {
       "ok": true,
-      "msg": "RotateCw button changes render (mean diff 62.9)"
+      "msg": "RotateCw button changes render (mean diff 62.6)"
     },
     {
       "ok": true,
@@ -128,15 +132,15 @@
     },
     {
       "ok": true,
-      "msg": "WM_NCHITTEST returns HTTRANSPARENT on desktop area (-1)"
+      "msg": "WM_NCHITTEST returns HTCLIENT over dim backdrop outside image (1)"
     },
     {
       "ok": true,
-      "msg": "real wheel zoom animates smoothly over 15 frames (width 1136 -> intermediates [1241, 1321, 1371, 1401] -> 1420; samples=[(33, 1136), (65, 1241), (100, 1321), (131, 1371), (164, 1401), (198, 1415), (236, 1420)])"
+      "msg": "real wheel zoom animates smoothly over 15 frames (width 1136 -> intermediates [1160, 1253, 1323, 1372] -> 1420; samples=[(41, 1160), (71, 1253), (105, 1323), (138, 1372), (172, 1400), (204, 1417), (241, 1420)])"
     },
     {
       "ok": true,
-      "msg": "real mouse wheel over image zooms (20.9; edge (13, 177, 99)->(13, 177, 99))"
+      "msg": "real mouse wheel over image zooms (22.1; edge (5, 73, 41)->(5, 73, 41))"
     },
     {
       "ok": true,
@@ -144,7 +148,7 @@
     },
     {
       "ok": true,
-      "msg": "real mouse click hits toolbar 1:1 (53.1)"
+      "msg": "real mouse click hits toolbar 1:1 (52.0)"
     },
     {
       "ok": true,
@@ -152,7 +156,7 @@
     },
     {
       "ok": true,
-      "msg": "image open spring animation scales/fades over 16 frames (intermediate widths [1000, 1096] -> settled 1136; samples=[(115, 1000), (182, 1096), (223, 1152), (255, 1154), (288, 1150), (322, 1146), (357, 1140), (388, 1136)])"
+      "msg": "image open spring animation scales/fades over 17 frames (intermediate widths [998, 1044, 1094] -> settled 1136; samples=[(100, 998), (150, 1044), (183, 1094), (211, 1132), (243, 1152), (277, 1152), (311, 1146), (344, 1142)])"
     },
     {
       "ok": true,
@@ -160,7 +164,19 @@
     },
     {
       "ok": true,
-      "msg": "CPU mode transparent desktop background verified"
+      "msg": "real click outside image leaves fullscreen to centered windowed mode (rect=(288, 157, 1632, 889))"
+    },
+    {
+      "ok": true,
+      "msg": "F11 returns to fullscreen work area (0, 0, 1920, 1046)"
+    },
+    {
+      "ok": true,
+      "msg": "real click on top-right close button exits viewer cleanly (rc=0)"
+    },
+    {
+      "ok": true,
+      "msg": "CPU mode dim backdrop over desktop verified"
     },
     {
       "ok": true,
@@ -240,7 +256,7 @@
     },
     {
       "ok": true,
-      "msg": "noisy 12MP GPU: preview shown at 265.8 ms, full at 396.6 ms"
+      "msg": "noisy 12MP GPU: preview shown at 237.4 ms, full at 334.6 ms"
     },
     {
       "ok": true,
@@ -256,7 +272,7 @@
     },
     {
       "ok": true,
-      "msg": "noisy 12MP CPU: preview shown at 228.3 ms, full at 337.3 ms"
+      "msg": "noisy 12MP CPU: preview shown at 176.2 ms, full at 289.5 ms"
     },
     {
       "ok": true,

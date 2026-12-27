@@ -49,6 +49,9 @@ const BUTTON_SIZE: i32 = 44;
 const BUTTON_GAP: i32 = 12;
 const LABEL_WIDTH: i32 = 36;
 const LABEL_HEIGHT: i32 = 32;
+/// Top-right close button (same 44px monochrome circle as the toolbar).
+pub const CLOSE_BUTTON_SIZE: u32 = 44;
+const CLOSE_BUTTON_MARGIN: u32 = 18;
 
 const FILMSTRIP_GAP: u32 = 6;
 const FILMSTRIP_HEIGHT: u32 = 46;
@@ -181,6 +184,75 @@ pub fn hit_test(client_w: u32, client_h: u32, x: i32, y: i32) -> Option<Action> 
         }
     }
     None
+}
+
+/// Top-right close button rectangle `(x, y, size, size)` in client coordinates.
+pub fn close_button_rect(client_w: u32, client_h: u32) -> Option<(i32, i32, u32, u32)> {
+    let size = CLOSE_BUTTON_SIZE;
+    let margin = CLOSE_BUTTON_MARGIN;
+    if client_w < size + 2 * margin || client_h < size + 2 * margin {
+        return None;
+    }
+    Some((
+        (client_w - margin - size) as i32,
+        margin as i32,
+        size,
+        size,
+    ))
+}
+
+/// True when a client-space point is inside the top-right close button.
+pub fn close_button_hit(client_w: u32, client_h: u32, x: i32, y: i32) -> bool {
+    close_button_rect(client_w, client_h)
+        .map(|(rx, ry, rw, rh)| {
+            x >= rx && x < rx + rw as i32 && y >= ry && y < ry + rh as i32
+        })
+        .unwrap_or(false)
+}
+
+/// Render the circular top-right close button (monochrome glass style with a
+/// white X). Returns `None` when it does not fit or `opacity <= 0`.
+pub fn render_close_button(
+    client_w: u32,
+    client_h: u32,
+    hovered: bool,
+    pressed: bool,
+    opacity: f32,
+) -> Option<OverlayLayer> {
+    if !(opacity > 0.0) {
+        return None;
+    }
+    let (x, y, bw, bh) = close_button_rect(client_w, client_h)?;
+    let mut data = vec![0u8; (bw as usize) * (bh as usize) * 4];
+    let style = monochrome_button_style(Action::OneToOne, hovered, pressed, false);
+    let radius = bw as f32 / 2.0;
+    fill_rounded_rect_gradient(
+        &mut data,
+        bw,
+        bh,
+        0.0,
+        0.0,
+        bw as f32,
+        bh as f32,
+        radius,
+        style.top,
+        style.bottom,
+    );
+    fill_rounded_rect_outline(
+        &mut data,
+        bw,
+        bh,
+        0.5,
+        0.5,
+        bw as f32 - 1.0,
+        bh as f32 - 1.0,
+        radius - 0.5,
+        1.2,
+        style.border,
+    );
+    draw_close_icon(&mut data, bw, bh, style.icon);
+    apply_opacity(&mut data, opacity);
+    Some(OverlayLayer::new(x, y, bw, bh, data))
 }
 
 fn caption_text_width() -> f32 {
@@ -1675,6 +1747,40 @@ fn draw_rotate_icon(
     );
 }
 
+/// Rounded-cap X glyph centered in the 44x44 close button, with soft
+/// antialiased coverage from distance to the two diagonal strokes.
+fn draw_close_icon(buf: &mut [u8], bw: u32, bh: u32, color: [u8; 4]) {
+    let cx = 22.0_f32;
+    let cy = 22.0_f32;
+    let len = 7.0_f32;
+    let half_thick = 1.35_f32;
+    let reach = (len + half_thick + 1.5).ceil() as i32;
+    let segment_distance = |px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32| -> f32 {
+        let vx = bx - ax;
+        let vy = by - ay;
+        let wx = px - ax;
+        let wy = py - ay;
+        let denom = (vx * vx + vy * vy).max(1e-6);
+        let t = ((wx * vx + wy * vy) / denom).clamp(0.0, 1.0);
+        let dx = px - (ax + vx * t);
+        let dy = py - (ay + vy * t);
+        (dx * dx + dy * dy).sqrt()
+    };
+    for py in (cy as i32 - reach)..=(cy as i32 + reach) {
+        for px in (cx as i32 - reach)..=(cx as i32 + reach) {
+            let sx = px as f32 + 0.5;
+            let sy = py as f32 + 0.5;
+            let d1 = segment_distance(sx, sy, cx - len, cy - len, cx + len, cy + len);
+            let d2 = segment_distance(sx, sy, cx - len, cy + len, cx + len, cy - len);
+            let dist = d1.min(d2);
+            let cov = (half_thick + 0.5 - dist).clamp(0.0, 1.0);
+            if cov > 0.0 {
+                blend_pixel(buf, bw as usize, bh as usize, px, py, color, cov);
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Thumbnail scaling for the filmstrip
 // ---------------------------------------------------------------------------
@@ -2204,6 +2310,59 @@ mod tests {
         assert_ne!(p_hover, p_pressed);
         assert!(weight(p_hover) > weight(p_active));
         assert!(weight(p_pressed) < weight(p_active));
+    }
+
+    #[test]
+    fn close_button_top_right_hit_render_and_monochrome() {
+        let (cw, ch) = (1024u32, 768u32);
+        let (x, y, w, h) = close_button_rect(cw, ch).unwrap();
+        assert_eq!((w, h), (44, 44));
+        assert_eq!(x, cw as i32 - 18 - 44);
+        assert_eq!(y, 18);
+        assert!(close_button_hit(cw, ch, x + 22, y + 22));
+        assert!(close_button_hit(cw, ch, x, y));
+        assert!(close_button_hit(cw, ch, x + 43, y + 43));
+        assert!(!close_button_hit(cw, ch, x - 1, y + 22));
+        assert!(!close_button_hit(cw, ch, x + 44, y + 22));
+        assert!(!close_button_hit(cw, ch, x + 22, y - 1));
+        assert!(!close_button_hit(cw, ch, x + 22, y + 44));
+        assert!(!close_button_hit(cw, ch, 10, 10));
+        assert!(close_button_rect(20, 20).is_none());
+        assert!(render_close_button(20, 20, false, false, 1.0).is_none());
+
+        let normal = render_close_button(cw, ch, false, false, 1.0).unwrap();
+        assert_eq!((normal.x, normal.y, normal.width, normal.height), (x, y, 44, 44));
+        assert_eq!(normal.data.len(), 44 * 44 * 4);
+        assert_premul(&normal);
+        assert_monochrome(&normal);
+        assert_eq!(pixel_at(&normal.data, 44, 0, 0), [0, 0, 0, 0]);
+        assert_eq!(pixel_at(&normal.data, 44, 43, 43), [0, 0, 0, 0]);
+        let mut bright = 0usize;
+        for p in normal.data.chunks_exact(4) {
+            if p[3] > 180 && p[0] > 170 && p[1] > 170 && p[2] > 170 {
+                bright += 1;
+            }
+        }
+        assert!(bright > 25, "close X icon too dim ({bright})");
+
+        let hovered = render_close_button(cw, ch, true, false, 1.0).unwrap();
+        let pressed = render_close_button(cw, ch, false, true, 1.0).unwrap();
+        assert_ne!(normal.data, hovered.data);
+        assert_ne!(normal.data, pressed.data);
+        assert_ne!(hovered.data, pressed.data);
+        // Probe inside the circle but away from the X strokes.
+        let base = pixel_at(&normal.data, 44, 8, 22);
+        let hov = pixel_at(&hovered.data, 44, 8, 22);
+        let prs = pixel_at(&pressed.data, 44, 8, 22);
+        assert!(weight(hov) > weight(base));
+        assert!(weight(prs) < weight(base));
+
+        assert!(render_close_button(cw, ch, false, false, 0.0).is_none());
+        assert!(render_close_button(cw, ch, false, false, f32::NAN).is_none());
+        let half = render_close_button(cw, ch, false, false, 0.5).unwrap();
+        for (f, h) in normal.data.iter().zip(half.data.iter()) {
+            assert_eq!(*h, (*f as f32 * 0.5).round() as u8);
+        }
     }
 
     // -----------------------------------------------------------------------

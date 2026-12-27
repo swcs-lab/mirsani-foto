@@ -26,7 +26,8 @@ ROOT = vi.ROOT
 BINARY = vi.BIN_DEFAULT
 TESTDATA = vi.TESTDATA
 TMP = vi.TMP
-BG_COLOR = (13, 177, 99)
+# Desktop teal (13,177,99) seen through the viewer's 59%-black dim backdrop (alpha 150/255).
+BG_COLOR = (5, 73, 41)
 WM_MOUSEMOVE = 0x0200
 WM_MOUSEWHEEL = 0x020A
 WM_LBUTTONDOWN = 0x0201
@@ -193,6 +194,8 @@ def image_bbox(img, metrics, threshold=15, exclude_bottom=150):
             sx = ox + x
             if sx < 0 or sx >= img.width:
                 continue
+            if x >= cw - 80 and y <= 80:
+                continue  # top-right close button is UI chrome, not photo content
             r, g, b = px[sx, sy]
             if max(abs(r - BG_COLOR[0]), abs(g - BG_COLOR[1]), abs(b - BG_COLOR[2])) > threshold:
                 cols[x] += 1
@@ -294,7 +297,7 @@ def main():
             # transparent background samples show the known background window colour
             bg_pts = [(10, 10), (cw - 10, 120), (cw // 2, 8)]
             bg_ok = all(color_close(client_pixel(shot, metrics, *p), BG_COLOR, 8) for p in bg_pts)
-            check(bg_ok, f"transparent background shows desktop window colour {BG_COLOR} at {bg_pts}")
+            check(bg_ok, f"dim backdrop shows darkened desktop window colour {BG_COLOR} at {bg_pts}")
 
             bbox = image_bbox(shot, metrics)
             check(bbox is not None, f"image visible in top safe area (bbox={bbox})")
@@ -328,6 +331,10 @@ def main():
                         logo_pixels += 1
             check(logo_pixels > 20,
                   f"shutter brand logo visible in caption next to mirsani foto ({logo_pixels} orange/red/purple pixels)")
+            close_box = (ox + cw - 18 - 44, oy + 18, ox + cw - 18, oy + 62)
+            close_bright = count_bright(shot, close_box, 170)
+            check(close_bright > 20,
+                  f"close button visible in top-right corner of screen ({close_bright} bright X pixels)")
             # iOS 18 monochrome toolbar capsule (228x58) with four circular buttons
             bar_x = (cw - 228) // 2
             bar_y = ch - 58 - 12
@@ -497,7 +504,7 @@ def main():
                       f"WM_NCHITTEST returns HTCLIENT across whole image quadrants ({results_nc})")
                 sx, sy = client_to_screen(hwnd, 10, 10)
                 res_bg = user32.SendMessageW(hwnd, 0x0084, 0, ((sy & 0xFFFF) << 16) | (sx & 0xFFFF))
-                check(res_bg == -1, f"WM_NCHITTEST returns HTTRANSPARENT on desktop area ({res_bg})")
+                check(res_bg == 1, f"WM_NCHITTEST returns HTCLIENT over dim backdrop outside image ({res_bg})")
 
                 # Real wheel up over an off-center image point — animated. Capture raw
                 # screen grabs in a tight loop during the ~220 ms animation (bbox
@@ -653,6 +660,36 @@ def main():
             if run and run.proc.poll() is None:
                 run.proc.kill()
 
+        # ---- 1e. Real OS click outside image leaves fullscreen; top-right close button ----
+        run = None
+        try:
+            run, hwnd = launch_viewer(baseline)
+            cw, ch, ox, oy = client_metrics(hwnd)
+            before = len(run.events())
+            real_click(hwnd, 60, 300)  # dim backdrop far left, outside the fitted photo
+            run.wait_event(lambda s: s == "window_windowed", timeout_s=3, after_count=before)
+            time.sleep(0.18)
+            r_win = vi.get_rect(hwnd)
+            check(r_win != wa and (r_win[2] - r_win[0]) < (wa[2] - wa[0]),
+                  f"real click outside image leaves fullscreen to centered windowed mode (rect={r_win})")
+            before = len(run.events())
+            key(hwnd, 0x7A)  # F11 back to fullscreen
+            run.wait_event(lambda s: s == "window_fullscreen", timeout_s=3, after_count=before)
+            time.sleep(0.18)
+            check(vi.get_rect(hwnd) == wa, f"F11 returns to fullscreen work area {vi.get_rect(hwnd)}")
+            cw, ch, ox, oy = client_metrics(hwnd)
+            user32.SetCursorPos(*PARK)
+            real_click(hwnd, cw - 18 - 22, 18 + 22)  # top-right close button center
+            try:
+                rc = run.proc.wait(timeout=4)
+            except Exception:
+                rc = None
+            check(rc == 0 and vi.find_window_for_pid(run.proc.pid) is None,
+                  f"real click on top-right close button exits viewer cleanly (rc={rc})")
+        finally:
+            if run and run.proc.poll() is None:
+                run.proc.kill()
+
         # ---- 2. CPU baseline over the same background ----
         run = None
         try:
@@ -662,7 +699,7 @@ def main():
             shot = grab(hwnd, "v2_cpu_baseline.png")
             bg_pts = [(10, 10), (cw - 10, 120), (cw // 2, 8)]
             check(all(color_close(client_pixel(shot, metrics, *p), BG_COLOR, 8) for p in bg_pts),
-                  "CPU mode transparent desktop background verified")
+                  "CPU mode dim backdrop over desktop verified")
             bbox = image_bbox(shot, metrics)
             check(bbox is not None, f"CPU image visible in safe area (bbox={bbox})")
             if bbox:

@@ -32,12 +32,12 @@ Release profile: `opt-level=3`, `lto="fat"`, `codegen-units=1`, **`panic="unwind
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Library tests | `cargo test --release --lib` | **125 passed, 0 failed, 1 ignored** |
+| Library tests | `cargo test --release --lib` | **126 passed, 0 failed, 1 ignored** |
 | Hidden GPU smoke | `cargo test --release --lib hidden_window_gpu_smoke -- --ignored --nocapture` | **1 passed** (~0.21 s) |
 | Release build | `cargo build --release` | OK, viewer ~1.90 MB, fuzz bin ~1.37 MB |
-| Inno installer | `ISCC.exe installer\mirsani_foto.iss` | OK, `dist\mirsani-foto-setup-0.1.2.exe` (~2.46 MB) |
-| Live integration | `python tools/verify_integration.py --no-build` | **78 passed, 0 failed** |
-| Live visual/interaction | `python tools/verify_visual.py` | **67 passed, 0 failed** |
+| Inno installer | `ISCC.exe installer\mirsani_foto.iss` | OK, `dist\mirsani-foto-setup-0.1.3.exe` (~2.46 MB) |
+| Live integration | `python tools/verify_integration.py --no-build` | **80 passed, 0 failed** |
+| Live visual/interaction | `python tools/verify_visual.py` | **71 passed, 0 failed** |
 | Latest fuzz re-run | `fuzz_decoder.exe` seeds (see below) | **21,080 cases + 1,254 preview cases, 0 aborts** |
 | Earlier broad fuzz | subagent campaign (`evidence/fuzz_campaign.md`) | 92,600 cases + 5,448 previews, 0 aborts |
 | Combined fuzz evidence | both reports | **113,680 mutation cases, 6,702 previews, 0 aborts** |
@@ -98,9 +98,10 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
   - Integration: `presentation_path=dcomp` logged on default GPU startup; clean exit.
   - Visual (real DWM desktop): GPU run presents via DirectComposition AND screenshots over the
     teal background window show transparent background pixels `(13,177,99)` at
-    `(10,10)`, `(1910,120)`, `(960,8)`, with fit image bbox `1136×852` (4:3), quadrants/colors,
-    caption/toolbar/filmstrip/hover/zoom/rotate all verified. CPU run remains layered and
-    transparent; GPU vs CPU baseline mean diff 0.00.
+    `(0,0,0,150)` dim backdrop over the teal desktop => `(5,73,41)` at `(10,10)`, `(1910,120)`,
+    `(960,8)`, with fit image bbox `1136×852` (4:3), quadrants/colors, caption/logo/close
+    button/toolbar/filmstrip/hover/zoom/rotate all verified. CPU run uses the same dimmed
+    layered backdrop; GPU vs CPU baseline mean diff 0.00.
 
 ### 3.3 Asynchronous/non-blocking tile + mip upload and VRAM-aware caches
 
@@ -265,7 +266,8 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
   half-size instead of displayed screen half-size, making most of the image `HTTRANSPARENT`.
   Fixed to `|u| <= logical_w*0.5*scale`, `|v| <= logical_h*0.5*scale`.
 - **Re-verified with real OS input after DComp switch:** `WM_NCHITTEST` returns `HTCLIENT`
-  `[1,1,1,1]` at all image quadrants and `HTTRANSPARENT` `-1` on desktop area; real wheel over
+  `[1,1,1,1]` at all image quadrants and `HTCLIENT` `1` over the dim backdrop outside the
+  image; real wheel over
   off-center image zooms (and animates widths above); real left-button drag pans (mean diff
   26.7); real toolbar 1:1 click logs `action_OneToOne`, animates and changes the render
   (mean diff 53.1). Cursor is
@@ -298,11 +300,11 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
   - Hidden GPU smoke passes.
   - Integration: title starts `sample_baseline.jpg - mirsani foto (GPU (D3D11))`; `WM_GETICON`
     returns non-zero small and big handles; corrupt/abort error titles use `mirsani foto`;
-    **78 passed, 0 failed**, zero leftover processes.
+    **80 passed, 0 failed**, zero leftover processes.
   - Visual: screenshot caption check reports 470 bright text pixels + 76 orange/red/purple
     shutter logo pixels in the caption band; `evidence/branding_caption.png` shows the zoomed
     caption `[shutter] Welcome to mirsani foto`; compact monochrome toolbar checks and
-    four-button clicks pass; **67 passed, 0 failed**.
+    four-button clicks pass; **71 passed, 0 failed**.
   - Executable metadata: `VersionInfo` reports `ProductName: mirsani foto`,
     `FileDescription: mirsani foto - photo viewer`, `OriginalFilename: mirsani_foto.exe`;
     `ExtractAssociatedIcon` returns the 32×32 shutter icon
@@ -314,7 +316,7 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
   `installer/wizard_small.bmp` (55×55) built with the six-blade shutter mark; setup icon uses
   `assets/mirsani_foto.ico`. Per-user install (`PrivilegesRequired=lowest`,
   `DefaultDirName={autopf}\MirsaniFoto`, `MinVersion=10.0`, x64), `ChangesAssociations=yes`,
-  LZMA2/ultra64, modern wizard style, version metadata `mirsani foto 0.1.2`.
+  LZMA2/ultra64, modern wizard style, version metadata `mirsani foto 0.1.3`.
 - Installs `mirsani_foto.exe` plus Start Menu shortcuts **mirsani foto** and
   **mirsani foto - set as default** (Desktop shortcut optional task unchecked by default).
 - Registers under HKCU (`HKA` auto-root):
@@ -331,9 +333,9 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
   for the image extensions. Optional unchecked launch-app checkbox also present.
 - **Verified (`evidence/installer_test.md`):**
   - `ISCC.exe installer\mirsani_foto.iss` → `Successful compile`, output
-    `dist\mirsani-foto-setup-0.1.2.exe` (2,461,899 bytes, SHA-256 `7e66783b6d80f1ff013ac6301c4ad58e73da45d26794147a5d5bff010711aed9`); setup `VersionInfo`
+    `dist\mirsani-foto-setup-0.1.3.exe` (2,462,804 bytes, SHA-256 `f2eb73d2eb048ea9ae7095b4307d9f16958b390d674713b00ee1c32585582931`); setup `VersionInfo`
     (`ProductName: mirsani foto`, `FileDescription: mirsani foto setup`,
-    `ProductVersion: 0.1.2`, `CompanyName: mirsani foto`) and extracted setup icon is the
+    `ProductVersion: 0.1.3`, `CompanyName: mirsani foto`) and extracted setup icon is the
     shutter mark.
   - Silent install to isolated dir exit 0; installed exe present; all HKCU capability,
     RegisteredApplications, ProgID, Applications, SupportedTypes and OpenWithProgids entries
@@ -373,13 +375,13 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
     pixel, capsule/circle probes, opacity), `hover_and_pressed_change_only_the_target_button`
     (neutral lighten/darken, zero leakage outside target), `slideshow_active_state_inverts_
     play_button_monochrome` (light circle, dark pause bars, active hover/press), `1:1` label
-    and bitmap fallback tests, filmstrip/safe-rect geometry updated; **125 passed, 0 failed,
+    and bitmap fallback tests, filmstrip/safe-rect geometry updated; **126 passed, 0 failed,
     1 ignored**.
   - Hidden GPU smoke passed.
-  - Integration: **78 passed, 0 failed** (favorite persistence now toggled via `F` key;
-    titles/icons/abort isolation/fallback unchanged; opening spring animation 20 frames); zero
-    leftover processes.
-  - Visual: **67 passed, 0 failed** — `compact monochrome toolbar drawn with dark circles and
+  - Integration: **80 passed, 0 failed** (favorite persistence now toggled via `F` key;
+    titles/icons/abort isolation/fallback unchanged; opening spring animation 20 frames; outside
+    click windowed + F11 restore); zero leftover processes.
+  - Visual: **71 passed, 0 failed** — `compact monochrome toolbar drawn with dark circles and
     white icons (bright=344, dark=11690)`; toolbar capsule `228×58` checked from screenshot;
     only four button centers clicked: 1:1 (animated 15 frames, actual-size bbox/diff 53.1),
     rotate right/left (diff 62.9 → restored 0.0), play active monochrome inversion (1564 px
@@ -409,26 +411,63 @@ viewer to prove transparent desktop show-through on both DirectComposition and C
   - Unit test `transition::tests::open_animation_springs_overshoots_and_settles` checks start/
     settled endpoints, invalid inputs, opacity monotonicity, scale grows then overshoots
     `1.005 < max < 1.035`, offset passes below 0 with tiny counter-bounce, and exact settle.
-    **125 passed, 0 failed, 1 ignored**; hidden GPU smoke passed.
-  - Integration: default startup logs `open_anim_end frames=20` over 480 ms — **78 passed,
+    **126 passed, 0 failed, 1 ignored**; hidden GPU smoke passed.
+  - Integration: default startup logs `open_anim_end frames=19` over 480 ms — **80 passed,
     0 failed**, zero leftover processes.
-  - Visual dedicated CPU run: trace `open_anim_end frames=16`; raw screen captures show live
-    image widths `1000 (115 ms) → 1096 (182 ms) → 1152 (223 ms) → 1154 (255 ms; overshoot
-    above settled 1136) → 1150 → 1146 → 1140 → 1136 (388 ms)`, proving the scale-in, spring
-    overshoot, and settle on screen; mid-animation frame saved as `evidence/opening_mid.png`;
-    visual run **67 passed, 0 failed**. All other visual baselines now wait for
-    `open_anim_end` before screenshotting settled frames.
+  - Visual dedicated CPU run: trace `open_anim_end frames=17`; raw screen captures show live
+    image widths `998 (100 ms) → 1044 (150 ms) → 1094 (183 ms) → 1132 (211 ms) → 1152
+    (243 ms; overshoot above settled 1136) → 1152 → 1146 → 1142 → ... → 1136`, proving the
+    scale-in, spring overshoot, and settle on screen; mid-animation frame saved as
+    `evidence/opening_mid.png`; visual run **71 passed, 0 failed**. All other visual baselines
+    wait for `open_anim_end` before screenshotting settled frames.
+
+### 3.18 Dim backdrop, click-outside leaves fullscreen, top-right close button
+
+- **Dim backdrop**: `render_now` now clears with `background = [0, 0, 0, DIM_BACKDROP_ALPHA]`
+  where `DIM_BACKDROP_ALPHA = 150` (59% black, premultiplied). The desktop remains visible
+  through both DirectComposition and CPU/layered paths but is darkened — over the teal test
+  desktop `(13,177,99)` the screenshot background is stable at `(5,73,41)`. The CPU first frame
+  already shows the dimmed screen + caption/logo/toolbar/close button before the image springs
+  in, matching the “dim screen, then photo” feel.
+- **Click outside image leaves fullscreen**: the dim backdrop is interactive
+  (`point_in_content` returns true; `WM_NCHITTEST` → `HTCLIENT` across the window instead of
+  the old `HTTRANSPARENT` desktop areas). New `point_in_image` computes the rotated/zoomed
+  displayed image bounds and is used for drag/double-click starts. In fullscreen, `WM_LBUTTONDOWN`
+  on the dim area outside the photo (not over toolbar, close button, or bottom caption/filmstrip
+  band) calls `toggle_window_mode()` → centered windowed layout; `F11` returns to fullscreen.
+- **Top-right close button**: `ui::close_button_rect/close_button_hit/render_close_button`
+  places a 44×44 monochrome glass circular button at an 18 px margin from the top-right corner
+  (`x = client_w - 18 - 44`, `y = 18`), with the same neutral monochrome gradients/border as
+  the toolbar buttons and an antialiased white X (distance-to-diagonal-stroke coverage). Main
+  tracks `close_hover`/`close_pressed`, redraws only the close dirty rect on hover/press, and
+  on click-up inside the button calls `DestroyWindow` for a clean exit. Hidden when the window
+  is smaller than 44+2×18 px.
+- **Verified:**
+  - Unit test `ui::tests::close_button_top_right_hit_render_and_monochrome` checks rect at `(1024-62, 18)`, all
+    edges, small-window None, premultiplied monochrome pixels, >25 bright X pixels, hover
+    lighten, press darken, and 0.5 opacity scaling. **126 passed, 0 failed, 1 ignored**;
+    hidden GPU smoke passed.
+  - Integration **80 passed, 0 failed**: clicking `(60,300)` outside the image in fullscreen
+    logs `window_windowed` and moves the window to `(288,157,1632,889)`; `F11` restores
+    fullscreen `(0,0,1920,1046)`.
+  - Visual **71 passed, 0 failed**: dim background `(5,73,41)` verified on GPU and CPU
+    screenshots; `WM_NCHITTEST` at `(10,10)` now `HTCLIENT` `1`; top-right close button visible
+    (88 bright X pixels); real OS click outside image at `(60,300)` leaves fullscreen to
+    `(288,157,1632,889)`; F11 restores; real OS click on close button exits viewer with
+    code 0 and window gone. Evidence screenshot `evidence/v2_gpu_baseline.png` shows dimmed
+    teal desktop, vivid centered photo, close button, caption/logo, four-button toolbar;
+    `evidence/branding_close.png` is the top-right crop.
 
 ## 4. Startup benchmarks after final changes (warm median of 3)
 
 | Mode | External window+idle | First CPU paint (internal) | GPU ready | Image displayed | Full image |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| GPU default (DComp + subprocess decode + branding + iOS18 toolbar + open spring) | **97.0 ms** (97.0, 94.6, 98.9) | **8.0 ms** (7.5, 8.6, 8.0) | **79.0 ms** (79.0, 75.6, 79.7) | **157.3 ms** (157.3, 161.9, 154.5) | **157.2 ms** |
-| CPU flag (subprocess decode + branding + iOS18 toolbar + open spring) | **42.9 ms** (41.4, 45.8, 42.9) | **7.5 ms** (7.5, 7.4, 8.3) | — | **70.1 ms** (70.4, 62.0, 70.1) | **70.0 ms** |
+| GPU default (DComp + subprocess decode + branding + iOS18 toolbar + open spring + dim/close) | **97.9 ms** (92.5, 100.3, 97.9) | **7.8 ms** (7.7, 8.4, 7.8) | **79.3 ms** (74.7, 80.7, 79.3) | **181.1 ms** (181.1, 186.1, 84.5) | **181.0 ms** |
+| CPU flag (subprocess decode + branding + iOS18 toolbar + open spring + dim/close) | **40.6 ms** (40.3, 42.6, 40.6) | **7.5 ms** (7.1, 8.4, 7.5) | — | **70.3 ms** (70.3, 77.3, 62.1) | **70.2 ms** |
 
 Original reference warm window+idle ~124–127 ms on same host. Noisy 12 MP preview-first final
-runs: integration preview 188.8 ms (GPU) / 181.5 ms (CPU), full 302.3 ms (GPU) / 265.5 ms
-(CPU); visual preview 265.8 ms / 228.3 ms, full 396.6 ms / 337.3 ms; screenshots
+runs: integration preview 185.6 ms (GPU) / 164.9 ms (CPU), full 299.0 ms (GPU) / 273.1 ms
+(CPU); visual preview 237.4 ms / 176.2 ms, full 334.6 ms / 289.5 ms; screenshots
 `v2_big_noisy_GPU.png` / `_CPU.png`. (GPU image/full timing now trails GPU ready because tiles
 are uploaded asynchronously after the swapchain first presents; the main window is already
 interactive on CPU first paint at ~7–8 ms.)
@@ -461,19 +500,21 @@ interactive on CPU first paint at ~7–8 ms.)
 
 ## 6. Evidence
 
-- `evidence/integration.log`, `evidence/summary.json` — **78 passed, 0 failed** latest integration run
+- `evidence/integration.log`, `evidence/summary.json` — **80 passed, 0 failed** latest integration run
   (includes `mirsani foto` title + branded `WM_GETICON` icon-handle checks).
-- `evidence/visual.log`, `evidence/visual_summary.json` — **67 passed, 0 failed** latest visual run
-  (spring open animation intermediate widths + overshoot, four-button iOS 18 monochrome toolbar,
-  shutter caption logo pixels, DComp transparency, real OS wheel/drag/toolbar click, animated
-  zoom intermediate widths).
+- `evidence/visual.log`, `evidence/visual_summary.json` — **71 passed, 0 failed** latest visual run
+  (dim backdrop, top-right close button real click, click-outside fullscreen exit, spring open
+  animation intermediate widths + overshoot, four-button iOS 18 monochrome toolbar, shutter
+  caption logo pixels, DComp transparency, real OS wheel/drag/toolbar click, animated zoom
+  intermediate widths).
 - `evidence/branding_caption.png`, `evidence/branding_exe_icon.png`,
-  `evidence/branding_toolbar.png` — zoomed caption with shutter mark + `mirsani foto`;
-  extracted executable shutter icon; 3× zoomed four-button monochrome toolbar crop.
+  `evidence/branding_toolbar.png`, `evidence/branding_close.png` — zoomed caption with shutter
+  mark + `mirsani foto`; extracted executable shutter icon; 3× zoomed four-button monochrome
+  toolbar crop; 3× zoomed top-right close button crop.
 - `evidence/installer_test.md` — Inno Setup build, registry/shortcut install verification and
   clean uninstall verification.
 - `installer/mirsani_foto.iss`, `installer/wizard.bmp`, `installer/wizard_small.bmp` —
-  installer script and branded wizard imagery; `dist\mirsani-foto-setup-0.1.2.exe` is the
+  installer script and branded wizard imagery; `dist\mirsani-foto-setup-0.1.3.exe` is the
   built setup (release artifact, gitignored).
 - `assets/mirsani_foto_logo.svg`, `assets/mirsani_foto.ico`, `assets/logo_20.png`,
   `assets/logo_256.png`, `assets/mirsani_foto.rc`, `build.rs` — brand asset masters/resource.
@@ -486,5 +527,6 @@ interactive on CPU first paint at ~7–8 ms.)
   toolbar capsule (1:1, rotate left, play, rotate right).
 - `evidence/fuzz_campaign.md` — 92,600-case broad campaign report.
 - `evidence/fuzz_campaign_post_fix.md` — panic-unwind/child-isolation re-run report.
-- Unit tests: **125 pass, 0 fail, 1 ignored**; hidden GPU smoke **1 pass**.
+- Unit tests: **126 pass, 0 fail, 1 ignored**; hidden GPU smoke **1 pass**.
 - `evidence/opening_mid.png` — captured mid-open-animation frame (intermediate scaled image).
+- `evidence/branding_close.png` — 3× zoomed top-right close button crop from the dimmed baseline.
