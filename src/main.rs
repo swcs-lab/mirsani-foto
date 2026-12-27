@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+#![allow(unsafe_op_in_unsafe_fn)]
 
 use mirsani_foto::image;
 use mirsani_foto::model::{Frame, ImageBuffer, ImageDraw, OverlayLayer, ViewTransform};
@@ -1026,10 +1027,10 @@ impl AppState {
     fn handle_decode_outcome(&mut self, outcome: DecodeOutcome) {
         match outcome.result {
             Ok(JobPayload::Preview(preview)) => {
-                let Some((gen, ref pending_path)) = self.pending_full else {
+                let Some((generation, ref pending_path)) = self.pending_full else {
                     return;
                 };
-                if outcome.generation != gen || &outcome.path != pending_path {
+                if outcome.generation != generation || &outcome.path != pending_path {
                     return;
                 }
                 if self.current.as_ref().map(|d| d.is_preview) == Some(false) {
@@ -1043,13 +1044,13 @@ impl AppState {
                 self.show_image(display, "preview");
             }
             Ok(JobPayload::Full(buffer)) => {
-                let Some((gen, ref pending_path)) = self.pending_full else {
+                let Some((generation, ref pending_path)) = self.pending_full else {
                     return;
                 };
-                if outcome.generation != gen || &outcome.path != pending_path {
+                if outcome.generation != generation || &outcome.path != pending_path {
                     return;
                 }
-                if !self.pipeline.is_current(gen) {
+                if !self.pipeline.is_current(generation) {
                     return;
                 }
                 self.pending_full = None;
@@ -1083,13 +1084,13 @@ impl AppState {
                     return;
                 }
                 // Only a current full-decode failure is surfaced; preview failures are ignored upstream.
-                let Some((gen, ref pending_path)) = self.pending_full else {
+                let Some((generation, ref pending_path)) = self.pending_full else {
                     return;
                 };
-                if outcome.generation != gen || &outcome.path != pending_path {
+                if outcome.generation != generation || &outcome.path != pending_path {
                     return;
                 }
-                if !self.pipeline.is_current(gen) {
+                if !self.pipeline.is_current(generation) {
                     return;
                 }
                 self.pending_full = None;
@@ -1226,7 +1227,7 @@ impl AppState {
 
     fn open_file_dialog(&mut self) {
         let filter: Vec<u16> =
-            "Image files\0*.jpg;*.jpeg;*.png;*.tif;*.tiff;*.bmp\0All files\0*.*\0\0"
+            "Image files\0*.jpg;*.jpeg;*.png;*.tif;*.tiff;*.bmp;*.webp;*.gif;*.ico;*.svg\0All files\0*.*\0\0"
                 .encode_utf16()
                 .collect();
         let mut file_buf = vec![0u16; 1024];

@@ -50,6 +50,22 @@ const TIFF_ORIENT6: &[u8] = fixture!("tiff_orient6.tiff");
 const BMP_RGB24: &[u8] = fixture!("bmp_rgb24.bmp");
 const BMP_RGB32: &[u8] = fixture!("bmp_rgb32.bmp");
 const BMP_TOPDOWN: &[u8] = fixture!("bmp_topdown.bmp");
+const WEBP_LOSSY: &[u8] = fixture!("webp_lossy.webp");
+const WEBP_LOSSLESS: &[u8] = fixture!("webp_lossless.webp");
+const WEBP_RGBA: &[u8] = fixture!("webp_rgba.webp");
+const WEBP_ORIENT6: &[u8] = fixture!("webp_orient6.webp");
+const WEBP_LINEAR_UNTAGGED: &[u8] = fixture!("webp_linear_untagged.webp");
+const WEBP_LINEAR_ICC: &[u8] = fixture!("webp_linear_icc.webp");
+const GIF_RGB: &[u8] = fixture!("gif_rgb.gif");
+const GIF_RGBA: &[u8] = fixture!("gif_rgba.gif");
+const GIF_ANIMATED: &[u8] = fixture!("gif_animated.gif");
+const ICO_MULTI: &[u8] = fixture!("ico_multi.ico");
+const ICO_PNG: &[u8] = fixture!("ico_png.ico");
+const ICO_BMP_ALPHA: &[u8] = fixture!("ico_bmp_alpha.ico");
+const SVG_BASIC: &[u8] = fixture!("svg_basic.svg");
+const SVG_ALPHA: &[u8] = fixture!("svg_alpha.svg");
+const SVG_VIEWBOX: &[u8] = fixture!("svg_viewbox.svg");
+const SVG_TOO_LARGE: &[u8] = fixture!("svg_too_large.svg");
 
 fn bgra(r: u8, g: u8, b: u8) -> [u8; 4] {
     [b, g, r, 255]
@@ -151,10 +167,13 @@ fn assert_linear_icc_rgba_conversion(untagged: &ImageBuffer, tagged: &ImageBuffe
 
 #[test]
 fn supported_extensions_are_case_insensitive() {
-    for name in ["a.jpg", "a.JPEG", "a.Png", "a.tif", "a.TIFF", "a.Bmp"] {
+    for name in [
+        "a.jpg", "a.JPEG", "a.Png", "a.tif", "a.TIFF", "a.Bmp", "a.webp", "a.WEBP", "a.gif",
+        "a.GIF", "a.ico", "a.ICO", "a.svg", "a.SVG",
+    ] {
         assert!(is_supported_extension(Path::new(name)), "{name}");
     }
-    for name in ["a.gif", "a.webp", "a.heic", "a.jpg.txt", "jpg", "a."] {
+    for name in ["a.avif", "a.heic", "a.svgz", "a.jpg.txt", "jpg", "a."] {
         assert!(!is_supported_extension(Path::new(name)), "{name}");
     }
 }
@@ -168,6 +187,10 @@ fn decode_bytes_rejects_garbage_and_empty_input() {
         &b"\x00\x01\x02\x03"[..],
         &b"GIF89a"[..],
         png_signature,
+        &b"RIFF\0\0\0\0WEBP"[..],
+        &b"GIF89a"[..],
+        &b"\0\0\x01\0\0\0"[..],
+        &b"<svg"[..],
     ] {
         let err = decode_bytes(garbage).expect_err("garbage must fail");
         assert!(!err.is_empty());
@@ -180,11 +203,15 @@ fn decode_bytes_rejects_garbage_and_empty_input() {
 
 #[test]
 fn decode_bytes_rejects_truncated_images() {
-    let cases: [(&str, &[u8]); 4] = [
+    let cases: [(&str, &[u8]); 8] = [
         ("jpeg", &JPEG_RGB[..JPEG_RGB.len() / 2]),
         ("png", &PNG_RGBA[..PNG_RGBA.len() / 2]),
         ("tiff", &TIFF_RGB[..TIFF_RGB.len() / 2]),
         ("bmp", &BMP_RGB24[..BMP_RGB24.len() - 5]),
+        ("webp", &WEBP_LOSSY[..WEBP_LOSSY.len() / 2]),
+        ("gif", &GIF_RGB[..GIF_RGB.len() / 2]),
+        ("ico", &ICO_PNG[..ICO_PNG.len() / 2]),
+        ("svg", &SVG_BASIC[..SVG_BASIC.len() / 2]),
     ];
     for (name, bytes) in cases {
         let result = decode_bytes(bytes);
@@ -205,6 +232,12 @@ fn dimension_guards_reject_absurd_sizes() {
     assert!(
         err.contains("exceed"),
         "error should explain the limit: {err}"
+    );
+
+    let err = decode_bytes(SVG_TOO_LARGE).expect_err("oversized SVG must fail");
+    assert!(
+        err.contains("exceed"),
+        "SVG error should explain the limit: {err}"
     );
 }
 
@@ -448,8 +481,158 @@ fn bmp_rejects_unsupported_variants() {
 }
 
 #[test]
+fn webp_lossy_and_lossless_decode() {
+    let lossy = decode_bytes(WEBP_LOSSY).expect("decode lossy WebP");
+    assert_eq!((lossy.width, lossy.height), (8, 8));
+    assert_pixel_near(&lossy, 1, 1, bgra(255, 0, 0), 35);
+    assert_pixel_near(&lossy, 6, 1, bgra(0, 255, 0), 35);
+    assert_pixel_near(&lossy, 1, 6, bgra(0, 0, 255), 35);
+    assert_pixel_near(&lossy, 6, 6, bgra(255, 255, 0), 35);
+
+    let lossless = decode_bytes(WEBP_LOSSLESS).expect("decode lossless WebP");
+    assert_eq!((lossless.width, lossless.height), (4, 4));
+    assert_eq!(lossless.data.len(), 4 * 4 * 4);
+    let expected = [
+        (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0),
+        (0, 255, 255), (255, 0, 255), (255, 255, 255), (0, 0, 0),
+        (128, 64, 32), (32, 64, 128), (200, 100, 50), (50, 100, 200),
+        (10, 20, 30), (240, 230, 220), (90, 180, 45), (45, 90, 180),
+    ];
+    for (index, (r, g, b)) in expected.into_iter().enumerate() {
+        let x = (index % 4) as u32;
+        let y = (index / 4) as u32;
+        assert_pixel_eq(&lossless, x, y, bgra(r, g, b));
+    }
+}
+
+#[test]
+fn webp_rgba_premultiplies_alpha() {
+    let img = decode_bytes(WEBP_RGBA).expect("decode RGBA WebP");
+    assert_eq!((img.width, img.height), (2, 2));
+    assert_pixel_eq(&img, 0, 0, [0, 0, 255, 255]);
+    assert_pixel_eq(&img, 1, 0, [0, 128, 0, 128]);
+    assert_pixel_eq(&img, 0, 1, [0, 0, 0, 0]);
+    assert_pixel_eq(&img, 1, 1, [50, 38, 25, 64]);
+}
+
+#[test]
+fn webp_exif_orientation_is_applied() {
+    let img = decode_bytes(WEBP_ORIENT6).expect("decode orientation WebP");
+    // Stored 3x2, EXIF orientation 6 rotates 90 degrees clockwise -> 2x3.
+    assert_eq!((img.width, img.height), (2, 3));
+    assert_pixel_eq(&img, 0, 0, [0, 255, 255, 255]);
+    assert_pixel_eq(&img, 1, 0, [0, 0, 255, 255]);
+    assert_pixel_eq(&img, 0, 1, [255, 255, 0, 255]);
+    assert_pixel_eq(&img, 1, 1, [0, 255, 0, 255]);
+    assert_pixel_eq(&img, 0, 2, [255, 0, 255, 255]);
+    assert_pixel_eq(&img, 1, 2, [255, 0, 0, 255]);
+}
+
+#[test]
+fn gif_static_transparency_and_animation_first_frame() {
+    let rgb = decode_bytes(GIF_RGB).expect("decode GIF");
+    assert_eq!((rgb.width, rgb.height), (4, 4));
+    assert_eq!(rgb.data.len(), 4 * 4 * 4);
+    let expected = [
+        (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0),
+        (0, 255, 255), (255, 0, 255), (255, 255, 255), (0, 0, 0),
+        (128, 64, 32), (32, 64, 128), (200, 100, 50), (50, 100, 200),
+        (10, 20, 30), (240, 230, 220), (90, 180, 45), (45, 90, 180),
+    ];
+    for (index, (r, g, b)) in expected.into_iter().enumerate() {
+        let x = (index % 4) as u32;
+        let y = (index / 4) as u32;
+        assert_pixel_eq(&rgb, x, y, bgra(r, g, b));
+    }
+
+    let rgba = decode_bytes(GIF_RGBA).expect("decode transparent GIF");
+    assert_eq!((rgba.width, rgba.height), (2, 2));
+    assert_pixel_eq(&rgba, 0, 0, bgra(255, 0, 0));
+    assert_pixel_eq(&rgba, 1, 0, bgra(0, 255, 0));
+    assert_pixel_eq(&rgba, 0, 1, [0, 0, 0, 0]);
+    assert_pixel_eq(&rgba, 1, 1, bgra(100, 150, 200));
+
+    let animated = decode_bytes(GIF_ANIMATED).expect("decode animated GIF");
+    assert_eq!((animated.width, animated.height), (2, 2));
+    assert_pixel_eq(&animated, 0, 0, bgra(255, 0, 0));
+    assert_pixel_eq(&animated, 1, 0, bgra(0, 255, 0));
+    assert_pixel_eq(&animated, 0, 1, bgra(0, 0, 255));
+    assert_pixel_eq(&animated, 1, 1, bgra(255, 255, 0));
+}
+
+#[test]
+fn ico_decodes_largest_png_bmp_and_alpha_entries() {
+    let multi = decode_bytes(ICO_MULTI).expect("decode multi-entry ICO");
+    assert_eq!((multi.width, multi.height), (32, 32));
+    assert_pixel_eq(&multi, 4, 4, bgra(255, 0, 0));
+    assert_pixel_eq(&multi, 27, 4, bgra(0, 255, 0));
+    assert_pixel_eq(&multi, 4, 27, bgra(0, 0, 255));
+    assert_pixel_eq(&multi, 27, 27, bgra(255, 255, 0));
+
+    let png = decode_bytes(ICO_PNG).expect("decode PNG-entry ICO");
+    assert_eq!((png.width, png.height), (4, 4));
+    let expected = [
+        (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0),
+        (0, 255, 255), (255, 0, 255), (255, 255, 255), (0, 0, 0),
+        (128, 64, 32), (32, 64, 128), (200, 100, 50), (50, 100, 200),
+        (10, 20, 30), (240, 230, 220), (90, 180, 45), (45, 90, 180),
+    ];
+    for (index, (r, g, b)) in expected.into_iter().enumerate() {
+        let x = (index % 4) as u32;
+        let y = (index / 4) as u32;
+        assert_pixel_eq(&png, x, y, bgra(r, g, b));
+    }
+
+    let alpha = decode_bytes(ICO_BMP_ALPHA).expect("decode BMP-entry ICO");
+    assert_eq!((alpha.width, alpha.height), (2, 2));
+    assert_pixel_eq(&alpha, 0, 0, [0, 0, 255, 255]);
+    assert_pixel_eq(&alpha, 1, 0, [0, 128, 0, 128]);
+    assert_pixel_eq(&alpha, 0, 1, [0, 0, 0, 0]);
+    assert_pixel_eq(&alpha, 1, 1, [50, 38, 25, 64]);
+}
+
+#[test]
+fn svg_rasterizes_shapes_alpha_and_viewbox() {
+    let basic = decode_bytes(SVG_BASIC).expect("decode SVG");
+    assert_eq!((basic.width, basic.height), (4, 4));
+    assert_pixel_eq(&basic, 0, 0, bgra(255, 0, 0));
+    assert_pixel_eq(&basic, 3, 0, bgra(0, 255, 0));
+    assert_pixel_eq(&basic, 0, 3, bgra(0, 0, 255));
+    assert_pixel_eq(&basic, 3, 3, bgra(255, 255, 0));
+
+    let alpha = decode_bytes(SVG_ALPHA).expect("decode transparent SVG");
+    assert_eq!((alpha.width, alpha.height), (2, 2));
+    let translucent = pixel(&alpha, 0, 0);
+    assert!(
+        translucent[0] > 120 && translucent[0] < 136,
+        "SVG 50% blue premultiplied: {translucent:?}"
+    );
+    assert_eq!(translucent[1], 0);
+    assert_eq!(translucent[2], 0);
+    assert!(
+        translucent[3] > 120 && translucent[3] < 136,
+        "SVG 50% blue alpha: {translucent:?}"
+    );
+    assert_eq!(translucent, pixel(&alpha, 1, 1));
+
+    let viewbox = decode_bytes(SVG_VIEWBOX).expect("decode viewBox SVG");
+    assert_eq!((viewbox.width, viewbox.height), (6, 4));
+    assert_pixel_eq(&viewbox, 0, 0, bgra(255, 0, 0));
+    assert_pixel_eq(&viewbox, 2, 0, bgra(255, 0, 0));
+    assert_pixel_eq(&viewbox, 3, 0, bgra(0, 255, 0));
+    assert_pixel_eq(&viewbox, 5, 0, bgra(0, 255, 0));
+    assert_pixel_eq(&viewbox, 0, 3, bgra(0, 0, 255));
+    assert_pixel_eq(&viewbox, 5, 3, bgra(255, 255, 0));
+
+    let mut with_bom_and_prolog = b"\xEF\xBB\xBF<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n".to_vec();
+    with_bom_and_prolog.extend_from_slice(SVG_BASIC);
+    let parsed = decode_bytes(&with_bom_and_prolog).expect("SVG with BOM and XML prolog");
+    assert_eq!((parsed.width, parsed.height), (4, 4));
+}
+
+#[test]
 fn truncated_prefixes_never_panic() {
-    let fixtures: [(&str, &[u8]); 16] = [
+    let fixtures: [(&str, &[u8]); 29] = [
         ("jpeg_rgb", JPEG_RGB),
         ("jpeg_gray", JPEG_GRAY),
         ("jpeg_progressive", JPEG_PROGRESSIVE),
@@ -466,6 +649,19 @@ fn truncated_prefixes_never_panic() {
         ("tiff_orient6", TIFF_ORIENT6),
         ("bmp_rgb24", BMP_RGB24),
         ("bmp_topdown", BMP_TOPDOWN),
+        ("webp_lossy", WEBP_LOSSY),
+        ("webp_lossless", WEBP_LOSSLESS),
+        ("webp_rgba", WEBP_RGBA),
+        ("webp_orient6", WEBP_ORIENT6),
+        ("webp_linear_icc", WEBP_LINEAR_ICC),
+        ("gif_rgb", GIF_RGB),
+        ("gif_rgba", GIF_RGBA),
+        ("ico_multi", ICO_MULTI),
+        ("ico_png", ICO_PNG),
+        ("ico_bmp_alpha", ICO_BMP_ALPHA),
+        ("svg_basic", SVG_BASIC),
+        ("svg_alpha", SVG_ALPHA),
+        ("svg_viewbox", SVG_VIEWBOX),
     ];
     for (name, data) in fixtures {
         for end in 0..data.len() {
@@ -482,7 +678,7 @@ fn truncated_prefixes_never_panic() {
 
 #[test]
 fn mutated_fixtures_never_panic() {
-    let fixtures: [(&str, &[u8]); 10] = [
+    let fixtures: [(&str, &[u8]); 24] = [
         ("jpeg_rgb", JPEG_RGB),
         ("jpeg_progressive", JPEG_PROGRESSIVE),
         ("png_rgba", PNG_RGBA),
@@ -493,6 +689,20 @@ fn mutated_fixtures_never_panic() {
         ("tiff_orient6", TIFF_ORIENT6),
         ("bmp_rgb24", BMP_RGB24),
         ("bmp_rgb32", BMP_RGB32),
+        ("webp_lossy", WEBP_LOSSY),
+        ("webp_lossless", WEBP_LOSSLESS),
+        ("webp_rgba", WEBP_RGBA),
+        ("webp_orient6", WEBP_ORIENT6),
+        ("webp_linear_icc", WEBP_LINEAR_ICC),
+        ("gif_rgb", GIF_RGB),
+        ("gif_rgba", GIF_RGBA),
+        ("ico_multi", ICO_MULTI),
+        ("ico_png", ICO_PNG),
+        ("ico_bmp_alpha", ICO_BMP_ALPHA),
+        ("svg_basic", SVG_BASIC),
+        ("svg_alpha", SVG_ALPHA),
+        ("svg_viewbox", SVG_VIEWBOX),
+        ("svg_too_large", SVG_TOO_LARGE),
     ];
     let mut state: u32 = 0x1234_5678;
     for (name, data) in fixtures {
@@ -526,6 +736,10 @@ fn decode_file_loads_fixtures_and_reports_missing_files() {
 
     let jpeg = decode_file(&dir.join("jpeg_orient6.jpg")).expect("decode JPEG file");
     assert_eq!((jpeg.width, jpeg.height), (2, 3));
+
+    let webp = decode_file(&dir.join("webp_lossless.webp")).expect("decode WebP file");
+    assert_eq!((webp.width, webp.height), (4, 4));
+    assert_pixel_eq(&webp, 0, 0, bgra(255, 0, 0));
 
     let err = decode_file(&dir.join("missing_image.png")).expect_err("missing file");
     assert!(err.contains("failed to read"), "{err}");

@@ -269,10 +269,10 @@ mod tests {
     #[test]
     fn garbage_path_returns_error_and_generation() {
         let pipeline = ImagePipeline::new(2);
-        let gen = pipeline.request_pair(Path::new(r"D:\definitely\missing\photo.jpg"));
-        assert!(pipeline.is_current(gen));
+        let generation = pipeline.request_pair(Path::new(r"D:\definitely\missing\photo.jpg"));
+        assert!(pipeline.is_current(generation));
         let outcome = wait_outcome(&pipeline);
-        assert_eq!(outcome.generation, gen);
+        assert_eq!(outcome.generation, generation);
         assert!(matches!(outcome.result, Err(_)));
     }
 

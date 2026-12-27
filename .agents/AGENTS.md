@@ -96,8 +96,12 @@ Maintained for contributors and agents. User-facing documentation lives in [../R
   up to 1/8 + bilinear fallback) with EXIF orientation/ICC; preview is shown first, full
   resolution replaces pixels without resetting the view.
 - **Decoders**: JPEG (baseline/progressive/grayscale, EXIF orientation), PNG, TIFF,
+  WebP (lossy/lossless, alpha, EXIF orientation; animated files show the first frame),
+  GIF (static and first animation frame, transparency), ICO (largest PNG/BMP entry),
+  SVG (rasterized at intrinsic size via resvg/usvg, system text fonts, embedded data-URI
+  images; external file references ignored),
   uncompressed 24/32-bit BMP → premultiplied BGRA8 with dimension/pixel guards.
-- **ICC**: JPEG APP2 multi-chunk, PNG iCCP, TIFF tag 34675 → `qcms` conversion to sRGB;
+- **ICC**: JPEG APP2 multi-chunk, PNG iCCP, TIFF tag 34675, WebP ICCP → `qcms` conversion to sRGB;
   sRGB-equivalent skip, invalid/unsupported fallback, alpha preserved.
 - **Async 3-worker pipeline**: preview/full/thumbnail jobs, stale generation cancellation,
   each job decoded in an isolated child process as above; image LRU cache (160 MiB/4 entries),
@@ -133,7 +137,7 @@ Build after `cargo build --release`:
 The per-user installer (`PrivilegesRequired=lowest`) installs `mirsani_foto.exe` under
 `%LOCALAPPDATA%\Programs\MirsaniFoto`, adds Start Menu shortcuts **mirsani foto** and
 **mirsani foto - set as default** (plus optional Desktop shortcut), and registers the viewer
-for `.jpg .jpeg .png .tif .tiff .bmp` under `HKCU`:
+for `.jpg .jpeg .png .tif .tiff .bmp .webp .gif .ico .svg` under `HKCU`:
 `Software\MirsaniFoto\Capabilities` + `Software\RegisteredApplications` (Windows Default Apps
 capabilities), `MirsaniFoto.Image` ProgID, `Software\Classes\Applications\mirsani_foto.exe`
 (Open With / SupportedTypes), and per-extension `OpenWithProgids` values. It does not touch
@@ -179,8 +183,10 @@ Update it when cutting a new release.
 
 ## Verification summary (see [../VERIFICATION.md](../VERIFICATION.md) and `evidence/`)
 
-- `cargo test --release --lib`: **126 passed, 0 failed, 1 ignored** (dim backdrop + close button
-  hit/render, spring image-open curve,
+- `cargo test --release --lib`: **132 passed, 0 failed, 1 ignored** (dim backdrop + close button
+  hit/render, spring image-open curve, WebP lossy/lossless/alpha/orientation/ICC decode,
+  GIF static/alpha/animation first frame, ICO multi-entry/PNG/BMP/alpha, SVG shapes/alpha/
+  viewBox/BOM/size guard,
   only-four-button iOS 18 monochrome toolbar geometry/styles/icons, smooth animated zoom, GDI smooth text,
   transitions, monitor logic, settings/favorites, dirty CPU/layered paths, async
   uploads/tiles/byte-LRU/VRAM clamp, TDR classification + simulated faults, DComp tests,
@@ -190,7 +196,7 @@ Update it when cutting a new release.
   presentation, async tile upload hold/poll/recompose, mips/tiles + anisotropic sampling,
   crossfade opacity, render/poll device-removal fault injection → CPU fallback, layered-only
   GPU fallback).
-- `tools/verify_integration.py`: **80 passed, 0 failed** (outside-image click leaves fullscreen + F11 restore,
+- `tools/verify_integration.py`: **88 passed, 0 failed** (WebP/GIF/ICO/SVG formats display, outside-image click leaves fullscreen + F11 restore,
   branded `mirsani foto` title +
   `WM_GETICON` small/big icon handles, spring open animation 20 frames, DComp presentation
   check, simulated monitor hot-unplug, decoder child-process abort isolation for full + preview

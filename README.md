@@ -13,7 +13,7 @@ Native Rust/Win32 photo viewer. inspired by picasa.
    mirsani foto your default photo viewer. You can also do this later from the Start Menu
    shortcut **mirsani foto - set as default**.
 
-The app opens image files and folders (`.jpg`, `.jpeg`, `.png`, `.tif`, `.tiff`, `.bmp`).
+The app opens image files and folders (`.jpg`, `.jpeg`, `.png`, `.tif`, `.tiff`, `.bmp`, `.webp`, `.gif`, `.ico`, `.svg`).
 Remove it anytime via Windows **Settings → Apps**.
 
 ## Controls

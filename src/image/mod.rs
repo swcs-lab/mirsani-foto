@@ -7,10 +7,14 @@
 
 mod bmp;
 mod exif;
+mod gif;
 mod icc;
+mod ico;
 mod jpeg;
 mod png;
+mod svg;
 mod tiff;
+mod webp;
 
 use crate::model::ImageBuffer;
 use std::path::Path;
@@ -64,6 +68,14 @@ pub fn decode_bytes(bytes: &[u8]) -> Result<ImageBuffer, String> {
         tiff::decode(bytes)
     } else if bytes.starts_with(b"BM") {
         bmp::decode(bytes)
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP".as_slice()) {
+        webp::decode(bytes)
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        gif::decode(bytes)
+    } else if bytes.len() >= 6 && bytes.starts_with(&[0, 0, 1, 0]) {
+        ico::decode(bytes)
+    } else if svg::looks_like(bytes) {
+        svg::decode(bytes)
     } else {
         Err("unsupported or unrecognized image format".to_string())
     }
@@ -77,7 +89,7 @@ pub fn is_supported_extension(path: &Path) -> bool {
         .map(|e| e.to_ascii_lowercase());
     matches!(
         ext.as_deref(),
-        Some("jpg" | "jpeg" | "png" | "tif" | "tiff" | "bmp")
+        Some("jpg" | "jpeg" | "png" | "tif" | "tiff" | "bmp" | "webp" | "gif" | "ico" | "svg")
     )
 }
 
@@ -160,6 +172,30 @@ pub(crate) fn pack_rgba_to_bgra_premultiplied(
         dst[1] = premultiply(src[1], alpha);
         dst[2] = premultiply(src[0], alpha);
         dst[3] = alpha;
+    }
+    Ok(out)
+}
+
+/// Convert premultiplied RGBA (already alpha-weighted) to premultiplied BGRA8.
+pub(crate) fn pack_premultiplied_rgba_to_bgra(
+    rgba: &[u8],
+    width: u32,
+    height: u32,
+) -> Result<Vec<u8>, String> {
+    let count = pixel_count(width, height);
+    let need = count * 4;
+    if rgba.len() < need {
+        return Err(format!(
+            "truncated premultiplied RGBA pixel data: got {} bytes, expected {need}",
+            rgba.len()
+        ));
+    }
+    let mut out = alloc_zeroed(need)?;
+    for (src, dst) in rgba[..need].chunks_exact(4).zip(out.chunks_exact_mut(4)) {
+        dst[0] = src[2];
+        dst[1] = src[1];
+        dst[2] = src[0];
+        dst[3] = src[3];
     }
     Ok(out)
 }

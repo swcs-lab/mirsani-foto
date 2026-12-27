@@ -48,7 +48,7 @@ SetupLogging=yes
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-FinishedLabel=Setup has finished installing [name].%n%nTo make mirsani foto your default photo viewer, leave "Open Windows Default Apps settings" checked and choose mirsani foto for .jpg, .jpeg, .png, .tif, .tiff and .bmp. You can also reopen that page later from the Start Menu shortcut "mirsani foto - set as default".
+FinishedLabel=Setup has finished installing [name].%n%nTo make mirsani foto your default photo viewer, leave "Open Windows Default Apps settings" checked and choose mirsani foto for .jpg, .jpeg, .png, .tif, .tiff, .bmp, .webp, .gif, .ico and .svg. You can also reopen that page later from the Start Menu shortcut "mirsani foto - set as default".
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -78,6 +78,10 @@ Root: HKA; Subkey: "Software\MirsaniFoto\Capabilities\FileAssociations"; ValueTy
 Root: HKA; Subkey: "Software\MirsaniFoto\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tif"; ValueData: "{#MyProgId}"
 Root: HKA; Subkey: "Software\MirsaniFoto\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tiff"; ValueData: "{#MyProgId}"
 Root: HKA; Subkey: "Software\MirsaniFoto\Capabilities\FileAssociations"; ValueType: string; ValueName: ".bmp"; ValueData: "{#MyProgId}"
+Root: HKA; Subkey: "Software\MirsaniFoto\Capabilities\FileAssociations"; ValueType: string; ValueName: ".webp"; ValueData: "{#MyProgId}"
+Root: HKA; Subkey: "Software\MirsaniFoto\Capabilities\FileAssociations"; ValueType: string; ValueName: ".gif"; ValueData: "{#MyProgId}"
+Root: HKA; Subkey: "Software\MirsaniFoto\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ico"; ValueData: "{#MyProgId}"
+Root: HKA; Subkey: "Software\MirsaniFoto\Capabilities\FileAssociations"; ValueType: string; ValueName: ".svg"; ValueData: "{#MyProgId}"
 Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#MyAppName}"; ValueData: "Software\MirsaniFoto\Capabilities"; Flags: uninsdeletevalue
 
 ; ProgID for all supported image types.
@@ -96,6 +100,10 @@ Root: HKA; Subkey: "Software\Classes\.png\OpenWithProgids"; ValueType: string; V
 Root: HKA; Subkey: "Software\Classes\.tif\OpenWithProgids"; ValueType: string; ValueName: "{#MyProgId}"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.tiff\OpenWithProgids"; ValueType: string; ValueName: "{#MyProgId}"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.bmp\OpenWithProgids"; ValueType: string; ValueName: "{#MyProgId}"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.webp\OpenWithProgids"; ValueType: string; ValueName: "{#MyProgId}"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.gif\OpenWithProgids"; ValueType: string; ValueName: "{#MyProgId}"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.ico\OpenWithProgids"; ValueType: string; ValueName: "{#MyProgId}"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.svg\OpenWithProgids"; ValueType: string; ValueName: "{#MyProgId}"; ValueData: ""; Flags: uninsdeletevalue
 
 ; Applications\mirsani_foto.exe entry for the Windows "Open with" / Default apps UI.
 Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey
@@ -110,3 +118,7 @@ Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes
 Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".tif"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".tiff"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".bmp"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".webp"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".gif"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".ico"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".svg"; ValueData: ""

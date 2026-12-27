@@ -278,7 +278,7 @@ def main():
         wa = vi.work_area()
         baseline = TESTDATA / "sample_baseline.jpg"
         sorted_files = sorted(
-            [p.name for p in TESTDATA.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp")],
+            [p.name for p in TESTDATA.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp", ".gif", ".ico", ".svg")],
             key=lambda n: n.lower(),
         )
 

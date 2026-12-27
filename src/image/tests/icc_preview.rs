@@ -17,6 +17,10 @@ fn icc_linear_profile_converts_rgba_png_and_tiff() {
     let tiff_untagged = decode_bytes(TIFF_LINEAR_UNTAGGED).expect("decode untagged TIFF");
     let tiff_tagged = decode_bytes(TIFF_LINEAR_ICC).expect("decode tagged TIFF");
     assert_linear_icc_rgba_conversion(&tiff_untagged, &tiff_tagged);
+
+    let webp_untagged = decode_bytes(WEBP_LINEAR_UNTAGGED).expect("decode untagged WebP");
+    let webp_tagged = decode_bytes(WEBP_LINEAR_ICC).expect("decode tagged WebP");
+    assert_linear_icc_rgba_conversion(&webp_untagged, &webp_tagged);
 }
 
 #[test]

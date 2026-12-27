@@ -277,7 +277,7 @@ def main():
 
     baseline = TESTDATA / "sample_baseline.jpg"
     sorted_files = sorted(
-        [p.name for p in TESTDATA.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp")],
+        [p.name for p in TESTDATA.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp", ".gif", ".ico", ".svg")],
         key=lambda n: n.lower(),
     )
     print("testdata sorted:", sorted_files)
@@ -388,7 +388,7 @@ def main():
             run.proc.kill()
 
     # 3. Formats
-    for name in ["sample_rgb.tiff", "sample_24.bmp", "sample_progressive.jpg", "sample_orient6.jpg"]:
+    for name in ["sample_rgb.tiff", "sample_24.bmp", "sample_progressive.jpg", "sample_orient6.jpg", "sample.webp", "sample.gif", "sample.ico", "sample.svg"]:
         run = Run(binary, TESTDATA / name, extra_args=["--cpu"])
         try:
             run.wait_window()
